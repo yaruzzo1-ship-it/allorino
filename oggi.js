@@ -1,0 +1,202 @@
+// Schermata Oggi: da fare (task, promemoria e quote dei piani) per urgenza, moduli «Task» e «Piano di studio», ultime modifiche.
+const COLORE_CAT = { Matematica: '--mat', 'Fisica classica': '--cla', 'Fisica moderna': '--mod', 'Astrofisica e cosmologia': '--astro', Informatica: '--inf', 'Tesi e tirocinio': '--tes' };
+const colorePer = (corso) => `var(${COLORE_CAT[corso && corso.categoria] || '--tenue'})`;
+
+const fo = { piano: false, data: '', ora: '', unita: 'Pagine', scadenzaEsame: true };
+const GRUPPI = [['scaduti', 'Scaduti', 'r'], ['oggi', 'Oggi', 'a'], ['presto', 'Domani e dopodomani', 'g'], ['settimana', 'Entro i prossimi 7 giorni', 'b']];
+
+function giornoCorto(quando) {
+  return new Date(giornoDi(quando) + 'T12:00:00').toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric' });
+}
+
+function pillola(voce, gruppo, oggi) {
+  if (gruppo === 'oggi') return voce.quando.length > 10 ? orario(voce.quando) : 'oggi';
+  const d = giorniTra(oggi, giornoDi(voce.quando));
+  if (gruppo === 'scaduti') return d === -1 ? 'ieri' : `${-d} giorni fa`;
+  return gruppo === 'presto' && d === 1 ? 'domani' : giornoCorto(voce.quando);
+}
+
+// Le cose da fare: task aperte con data, promemoria, e la quota di oggi di ogni piano.
+function vociDaFare(s) {
+  const corso = (id) => s.corsi.find((c) => c.id === id);
+  const voci = s.task.filter((t) => !t.fatto && t.quando).map((t) => ({ id: t.id, tipo: 'task', titolo: t.titolo, quando: t.quando, corso: corso(t.corsoId), task: t }));
+  s.promemoria.filter((p) => !p.fatto).forEach((p) => voci.push({ id: p.id, tipo: 'promemoria', titolo: p.titolo, quando: p.quando }));
+  const quote = carica('quote', {}); // il segnalibro del mattino di ogni piano
+  s.task.filter((t) => !t.fatto && t.unita && t.totale > 0).forEach((t) => {
+    const r = quotaDelGiorno(t, s.oggi, quote[t.id]);
+    quote[t.id] = r.base;
+    const q = r.quota;
+    if (q) voci.push({ id: 'q' + t.id, tipo: 'quota', titolo: `${t.titolo}: ${t.unita.toLowerCase()} ${q.da}${q.a > q.da ? '-' + q.a : ''}`, quando: s.oggi, corso: corso(t.corsoId), task: t, quota: q });
+  });
+  salva('quote', quote);
+  return voci;
+}
+
+function riga(v, gruppo, oggi) {
+  const spunta = () => {
+    if (v.tipo === 'task') accoda('taskSpunta', { id: v.id, fatto: true }, `Spuntato: ${v.titolo}`);
+    else if (v.tipo === 'promemoria') accoda('promemoriaSpunta', { id: v.id, fatto: true }, `Spuntato: ${v.titolo}`);
+    else accoda('segnalibro', { id: v.task.id, svolto: v.quota.a }, `Segnalibro: ${v.task.titolo}`);
+  };
+  const modifica = () => (v.tipo === 'quota' ? apriSegnalibro(v.task) : apriModifica({ id: v.id, azione: v.tipo === 'task' ? 'taskModifica' : null, titolo: v.titolo, quando: v.quando, elimina: false }));
+  return h('li', {},
+    h('button', { class: 'tondo', type: 'button', 'aria-label': 'Segna fatto', onclick: spunta }, icona(CERCHIO)),
+    h('button', { class: 'voce', type: 'button', onclick: modifica },
+      h('span', { class: 't' }, v.titolo),
+      h('small', {}, v.corso ? [h('i', { class: 'area', style: `background:${colorePer(v.corso)}` }), v.corso.nome] : 'Promemoria')),
+    h('span', { class: `sc ${GRUPPI.find((x) => x[0] === gruppo)[2]}` }, pillola(v, gruppo, oggi)));
+}
+
+// Finestra per cambiare titolo, data e ora (e, dai Corsi, eliminare il task).
+function apriModifica({ id, azione, titolo, quando, elimina }) {
+  const d = h('dialog', { id: 'modifica' });
+  const t = h('input', { value: titolo, 'aria-label': 'Titolo', maxlength: 200 });
+  const g = h('input', { type: 'date', value: quando ? giornoDi(quando) : '', 'aria-label': 'Data' });
+  const o = h('input', { type: 'time', value: quando && quando.length > 10 ? orario(quando) : '', 'aria-label': 'Ora' });
+  const chiudi = () => { d.close(); d.remove(); };
+  d.append(h('form', { onsubmit: (e) => e.preventDefault() },
+    h('label', {}, 'Titolo', t), h('div', { class: 'scelta' }, g, o),
+    azione ? null : h('p', { class: 'tenue' }, 'Per cambiare un promemoria usa Nodino.'),
+    h('div', { class: 'scelta' },
+      azione ? h('button', { type: 'button', class: 'grande', style: 'margin:0;min-height:44px', onclick: () => {
+        if (!t.value.trim()) return;
+        accoda(azione, { id, titolo: t.value.trim(), quando: quandoDa(g.value, o.value) }, `Modificato: ${t.value.trim()}`);
+        chiudi();
+      } }, 'Salva') : null,
+      elimina ? h('button', { type: 'button', style: 'color:var(--rosso);border-color:var(--rosso)', onclick: () => { accoda('taskElimina', { id }, `Eliminato: ${titolo}`); chiudi(); } }, 'Elimina il task') : null,
+      h('button', { type: 'button', onclick: chiudi }, 'Chiudi'))));
+  document.body.append(d);
+  d.showModal();
+}
+
+function apriSegnalibro(task) {
+  const d = h('dialog', { id: 'modifica' });
+  const n = h('input', { type: 'number', value: task.svolto, min: 0, max: task.totale, 'aria-label': 'A che punto sei' });
+  const chiudi = () => { d.close(); d.remove(); };
+  d.append(h('form', { onsubmit: (e) => e.preventDefault() }, h('label', {}, `${task.titolo}: a che punto sei (di ${task.totale})`, n),
+    h('div', { class: 'scelta' }, h('button', { type: 'button', class: 'grande', style: 'margin:0;min-height:44px', onclick: () => { accoda('segnalibro', { id: task.id, svolto: Number(n.value) }, `Segnalibro: ${task.titolo}`); chiudi(); } }, 'Salva'),
+      h('button', { type: 'button', onclick: chiudi }, 'Chiudi'))));
+  document.body.append(d);
+  d.showModal();
+}
+
+// «Ultime modifiche» in fondo alla pagina, con un solo «Annulla ultimo».
+function disegnaUltime(radice) {
+  const ultime = coda.ultime(5);
+  const possibile = coda.voci.length > 0;
+  radice.replaceChildren(
+    h('div', { class: 'testa-ult' }, h('h2', {}, 'Ultime modifiche'),
+      h('button', { type: 'button', disabled: !possibile, onclick: annullaUltimo }, '↶ Annulla ultimo')),
+    h('ul', {}, ultime.map((o) => h('li', {}, h('span', {}, o.descrizione)))),
+    ultime.length ? null : h('p', { class: 'vuoto' }, 'Niente ancora.'));
+}
+
+function ingrandisci(src) {
+  const v = h('div', { class: 'ingrandita' }, h('button', { type: 'button', onclick: () => v.remove() }, 'Chiudi'), h('img', { src, alt: '' }));
+  document.body.append(v);
+}
+
+function selezionaCorso(sel, corsi, vuoto = 'Nessun corso') {
+  const valore = sel.value;
+  const elenco = corsi.filter((c) => c.anno !== 'Triennale' && c.stato !== 'Fatto');
+  sel.replaceChildren(h('option', { value: '' }, vuoto), ...elenco.map((c) => h('option', { value: c.id }, c.nome)));
+  sel.value = elenco.some((c) => c.id === valore) ? valore : '';
+}
+
+function iniziaOggi() {
+  const radice = $('s-oggi');
+  const scelta = (elenco, attiva, su) => h('div', { class: 'scelta', role: 'group' }, elenco.map(([val, testo]) =>
+    h('button', { type: 'button', 'aria-pressed': val === attiva(), onclick: (e) => { su(val); e.currentTarget.parentElement.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b === e.currentTarget && val === attiva())); } }, testo)));
+
+  const titolo = h('input', { id: 't-titolo', placeholder: 'Per esempio: schemi del capitolo 4', maxlength: 200, 'aria-label': 'Titolo' });
+  const corso = h('select', { id: 't-corso', 'aria-label': 'Corso' });
+  const data = h('input', { type: 'date', id: 't-data', 'aria-label': 'Data' });
+  const ora = h('input', { type: 'time', id: 't-ora', 'aria-label': 'Ora' });
+  const fasce = h('div', { class: 'scelta fasce', role: 'group', 'aria-label': 'Fascia oraria', hidden: true });
+  const rapide = h('div', { class: 'scelta', role: 'group', 'aria-label': 'Date rapide' }, [['Oggi', 0], ['Domani', 1], ['+3 giorni', 3], ['+7 giorni', 7]].map(([t, n]) =>
+    h('button', { type: 'button', onclick: () => { data.value = piuGiorni(giornoLocale(new Date()), n); fasce.hidden = false; } }, t)));
+  Object.entries(FASCE).forEach(([nome, hh]) => fasce.append(h('button', { type: 'button', 'aria-pressed': false, onclick: (e) => {
+    const attiva = ora.value === hh;
+    ora.value = attiva ? '' : hh;
+    fasce.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b === e.currentTarget && !attiva));
+  } }, nome, h('small', {}, hh.replace(/^0/, '')))));
+
+  const formTask = h('div', { id: 'form-task' },
+    h('section', { class: 'blocco' }, h('h2', {}, 'Cosa'), titolo),
+    h('section', { class: 'blocco' }, h('h2', {}, 'Corso'), corso),
+    h('section', { class: 'blocco' }, h('h2', {}, 'Quando'), h('div', { class: 'scelta', style: 'margin-top:0' }, data, ora), rapide, fasce),
+    h('button', { class: 'grande', type: 'button', onclick: () => {
+      if (!titolo.value.trim()) return mostraErrore('Scrivi cosa devi fare.');
+      mostraErrore('');
+      accoda('taskCrea', { id: nuovoId(), titolo: titolo.value.trim(), corsoId: corso.value, quando: quandoDa(data.value, ora.value) }, `Aggiunto: ${titolo.value.trim()}`);
+      titolo.value = '';
+    } }, 'Aggiungi il task'));
+
+  // piano di studio
+  const pTitolo = h('input', { id: 'p-titolo', placeholder: 'Che cosa studi', maxlength: 200, 'aria-label': 'Che cosa studi' });
+  const pCorso = h('select', { id: 'p-corso', 'aria-label': 'Corso' });
+  const campo = (nome, id, valore) => h('label', { class: 'cam' }, nome, h('input', { type: 'number', id, min: 0, value: valore }));
+  const pDa = campo('Da', 'p-da', 1), pA = campo('Fino a', 'p-a', ''), pSei = campo('Sei a', 'p-sei', '');
+  const pScad = h('input', { type: 'date', id: 'p-scad', 'aria-label': 'Un\'altra data', hidden: true });
+  const quota = h('div', { class: 'quota', role: 'status', hidden: true });
+  const calcola = () => {
+    const corsoSel = vista().corsi.find((c) => c.id === pCorso.value);
+    const scadenza = pScad.hidden ? (corsoSel && corsoSel.dataEsame) || '' : pScad.value;
+    const totale = Number(pA.querySelector('input').value), sei = pSei.querySelector('input').value;
+    const svolto = sei !== '' ? Number(sei) : Number(pDa.querySelector('input').value || 1) - 1;
+    const q = totale > 0 ? quotaOggi({ svolto, totale, scadenza, oggi: vista().oggi }) : null;
+    quota.hidden = !q;
+    if (q) quota.replaceChildren(h('b', {}, `Restano ${q.restano} ${fo.unita.toLowerCase()} in ${q.giorni} ${q.giorni === 1 ? 'giorno' : 'giorni'}`),
+      h('span', {}, `Oggi ${q.da}${q.a > q.da ? '-' + q.a : ''}.`));
+    return { totale, svolto, scadenza };
+  };
+  const unita = scelta(UNITA_PIANO.map((u) => [u, u]), () => fo.unita, (u) => { fo.unita = u; calcola(); });
+  const scad = scelta([['esame', 'Alla data dell\'esame'], ['altra', 'Un\'altra data']], () => (pScad.hidden ? 'esame' : 'altra'), (v) => { pScad.hidden = v === 'esame'; calcola(); });
+  [pDa, pA, pSei].forEach((c) => c.addEventListener('input', calcola));
+  [pCorso, pScad].forEach((c) => c.addEventListener('change', calcola));
+  const formPiano = h('div', { id: 'form-piano', hidden: true },
+    h('section', { class: 'blocco' }, h('h2', {}, 'Corso'), pCorso, h('div', { style: 'margin-top:8px' }, pTitolo)),
+    h('section', { class: 'blocco' }, h('h2', {}, 'Quanto c\'è da fare'), unita, h('div', { class: 'scelta' }, pDa, pA, pSei)),
+    h('section', { class: 'blocco' }, h('h2', {}, 'Entro quando'), scad, h('div', { style: 'margin-top:8px' }, pScad)),
+    quota,
+    h('button', { class: 'grande', type: 'button', onclick: () => {
+      const { totale, svolto, scadenza } = calcola();
+      if (!pTitolo.value.trim()) return mostraErrore('Scrivi che cosa studi.');
+      if (!(totale > 0) || svolto >= totale) return mostraErrore('Controlla i numeri: il lavoro da fare deve essere più grande del punto a cui sei.');
+      mostraErrore('');
+      accoda('pianoCrea', { id: nuovoId(), titolo: pTitolo.value.trim(), corsoId: pCorso.value, unita: fo.unita, totale, svolto, scadenza: pScad.hidden ? '' : scadenza }, `Piano: ${pTitolo.value.trim()}`);
+      pTitolo.value = '';
+    } }, 'Crea il piano'));
+
+  const tipo = h('div', { class: 'scelta', role: 'group', 'aria-label': 'Cosa aggiungi', style: 'margin-top:12px' },
+    h('button', { type: 'button', 'aria-pressed': true, onclick: (e) => cambia(false, e.currentTarget) }, 'Task'),
+    h('button', { type: 'button', 'aria-pressed': false, onclick: (e) => cambia(true, e.currentTarget) }, 'Piano di studio'));
+  const cambia = (piano, bottone) => {
+    fo.piano = piano;
+    tipo.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b === bottone));
+    $('form-task').hidden = piano; $('form-piano').hidden = !piano;
+    if (piano) calcola();
+  };
+
+  radice.append(
+    h('details', { class: 'dafare', id: 'dafare', open: true }, h('summary', { id: 'sommario' }, 'Da fare'), h('div', { id: 'gruppi' })),
+    h('div', { id: 'moduli' }, tipo, formTask, formPiano),
+    h('section', { class: 'ultime', id: 'ultime-oggi', 'aria-label': 'Ultime modifiche' }));
+}
+const UNITA_PIANO = ['Pagine', 'Esercizi', 'Documenti'];
+
+function disegnaOggi() {
+  const s = vista();
+  if (!s) { $('gruppi').replaceChildren(h('p', { class: 'vuoto' }, 'Apri le impostazioni e inserisci indirizzo e chiave dello script. Per provare l\'app scrivi «demo» come indirizzo.')); return; }
+  const g = gruppiUrgenza(vociDaFare(s), s.oggi);
+  $('sommario').replaceChildren('Da fare', ...GRUPPI.map(([k, , c]) => (g[k].length ? h('span', { class: `cn ${c}` }, g[k].length) : null)));
+  const vuoti = GRUPPI.every(([k]) => !g[k].length);
+  $('gruppi').replaceChildren(vuoti ? h('p', { class: 'vuoto' }, 'Niente da fare nei prossimi 7 giorni.') : null,
+    ...GRUPPI.filter(([k]) => g[k].length).flatMap(([k, nome, c]) => [
+      h('h2', { class: `gr ${c}` }, nome, h('span', { class: 'n' }, g[k].length)),
+      h('ul', { class: 'lista' }, g[k].map((v) => riga(v, k, s.oggi))),
+    ]));
+  selezionaCorso($('t-corso'), s.corsi);
+  selezionaCorso($('p-corso'), s.corsi);
+  disegnaUltime($('ultime-oggi'));
+}

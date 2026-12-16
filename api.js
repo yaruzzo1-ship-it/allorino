@@ -1,0 +1,123 @@
+// Collegamento con lo script Google, coda delle modifiche (30 secondi per annullare) e stato mostrato. Aiuti per il DOM in fondo.
+const carica = (nome, se) => { try { return JSON.parse(localStorage.getItem('allorino.' + nome)) ?? se; } catch { return se; } };
+const salva = (nome, valore) => localStorage.setItem('allorino.' + nome, JSON.stringify(valore));
+const config = () => (/[?&]demo/.test(location.search) ? { url: 'demo', chiave: 'x' } : carica('config', {})); // ?demo prova l'app senza Notion
+
+let stato = carica('stato', null); // l'ultima risposta di «stato»
+let grafici = carica('grafici', null); // l'ultima risposta di «grafici»
+const coda = new Coda();
+coda.voci = carica('coda', []);
+coda.storico = carica('storico', []);
+let ridisegna = () => {}; // lo imposta app.js
+let inviando = false;
+
+const vista = () => applicaOperazioni(stato, coda.voci);
+const salvaCoda = () => { salva('coda', coda.voci); salva('storico', coda.storico.slice(0, 20)); };
+
+function mostraErrore(testo) {
+  const e = document.getElementById('errore');
+  e.textContent = testo;
+  e.hidden = !testo;
+}
+
+// Una modifica: si vede subito, parte dopo 30 secondi (o uscendo dall'app) e si annulla finché non è partita.
+function accoda(azione, corpo, descrizione) {
+  coda.aggiungi({ azione, corpo, descrizione }, Date.now());
+  salvaCoda();
+  ridisegna();
+}
+
+function annullaUltimo() {
+  const v = coda.annullaUltimo();
+  salvaCoda();
+  ridisegna();
+  return v;
+}
+
+async function api(azione, corpo = {}, subito = false) {
+  const c = config();
+  if (c.url === 'demo') return demo(azione, corpo);
+  const r = await fetch(c.url, {
+    method: 'POST',
+    body: JSON.stringify({ chiave: c.chiave, azione, ...corpo }), // niente intestazioni: Apps Script non fa il preflight
+    keepalive: subito,
+    signal: AbortSignal.timeout(30000),
+  });
+  return r.json();
+}
+
+async function invia(subito = false) {
+  if (inviando || !config().url) return;
+  inviando = true;
+  let spedite = 0;
+  try {
+    for (const op of subito ? coda.tutte() : coda.pronte(Date.now())) {
+      const r = await api(op.azione, op.corpo, subito);
+      if (r.errore === 'chiave') { mostraErrore('Chiave errata: controlla le impostazioni.'); break; }
+      if (r.riprova) { mostraErrore('Lo script è occupato, riprovo tra poco.'); break; } // la modifica resta in coda
+      if (!r.ok) mostraErrore(`Non salvato: ${op.descrizione}. ${r.errore}`);
+      coda.inviate([op.id]); // salvata o rifiutata: in tutti e due i casi non si riprova
+      salvaCoda();
+      spedite++;
+    }
+    if (spedite) await aggiorna();
+  } catch (err) {
+    mostraErrore('Non riesco a raggiungere lo script. Riprovo tra poco.'); // le modifiche restano in coda
+  } finally {
+    inviando = false;
+  }
+}
+
+async function aggiorna() {
+  if (!config().url) return;
+  const r = await api('stato');
+  if (r.ok) { stato = r; salva('stato', r); mostraErrore(''); ridisegna(); }
+  else if (r.errore === 'chiave') mostraErrore('Chiave errata: controlla le impostazioni.');
+  else mostraErrore('Errore dello script: ' + r.errore);
+}
+
+async function aggiornaGrafici() {
+  if (!config().url) return;
+  const r = await api('grafici');
+  if (r.ok) { grafici = r; salva('grafici', r); ridisegna(); }
+}
+
+// ---- prova senza Notion: nelle impostazioni scrivi «demo» come indirizzo. I dati stanno in memoria.
+let statoDemo = null;
+function demo(azione, corpo) {
+  const oggi = giornoLocale(new Date());
+  if (!statoDemo) {
+    const c = (n, nome, categoria, extra) => ({ id: `00000000-0000-4000-8000-00000000000${n}`, nome, categoria, anno: '2° anno', stato: 'Studio in corso', n, drive: 'https://drive.google.com', dataEsame: '', tipoData: '', fatte: 1, totali: 4, ...extra });
+    const t = (n, titolo, corsoId, quando, extra) => ({ id: `00000000-0000-4000-8000-0000000001${n}`, titolo, corsoId, quando, unita: '', totale: 0, svolto: 0, fatto: false, giorni: {}, ...extra });
+    statoDemo = { ok: true, oggi, corsi: [c(1, 'Radiation and Detectors', 'Fisica moderna'), c(2, 'Statistical Physics I', 'Fisica moderna', { dataEsame: piuGiorni(oggi, 19), tipoData: 'Esame' }), c(3, 'Computational Astrophysics', 'Astrofisica e cosmologia', { dataEsame: piuGiorni(oggi, 6), tipoData: 'Scadenza di studio' })],
+      task: [t(1, 'Consegnare esercizi', '00000000-0000-4000-8000-000000000001', piuGiorni(oggi, -1)), t(2, 'Transizioni di fase', '00000000-0000-4000-8000-000000000002', piuGiorni(oggi, 19), { unita: 'Pagine', totale: 210, svolto: 150 }), t(3, 'Ripasso Feynman', '00000000-0000-4000-8000-000000000001', piuGiorni(oggi, 3))],
+      promemoria: [{ id: '00000000-0000-4000-8000-000000000201', titolo: 'Prenotare l\'aula studio', quando: `${oggi}T18:00:00+01:00`, fatto: false }], sessioni: [] };
+  }
+  if (azione === 'stato') return JSON.parse(JSON.stringify(statoDemo));
+  if (azione === 'grafici') return { ok: true, aggiornati: 'demo', immagini: [], stato: { minuti_fino_a_ieri: 6600, serie_fino_a_ieri: 12, record: 31, ore_categoria: {} } };
+  statoDemo = { ...applicaOperazioni(statoDemo, [{ azione, corpo }]), ok: true };
+  return { ok: true };
+}
+
+// ---- DOM
+const $ = (id) => document.getElementById(id);
+function h(tag, attrs = {}, ...figli) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v === false || v == null) continue;
+    if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (k === 'class') e.className = v;
+    else if (k === 'value') e.value = v;
+    else e.setAttribute(k, v === true ? (k.startsWith('aria-') ? 'true' : '') : v);
+  }
+  e.append(...figli.flat().filter((f) => f != null && f !== false));
+  return e;
+}
+const CERCHIO = '<svg viewBox="0 0 20 20"><path d="M4 10.5 8.5 15 16 6"/></svg>';
+const icona = (html) => { const s = document.createElement('span'); s.innerHTML = html; return s.firstChild; };
+const ore = (minuti) => { const m = Math.round(minuti); return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m} min`; };
+const orario = (iso) => new Date(iso).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+
+// replaceChildren scriverebbe «null» al posto dei figli vuoti: li togliamo, come fa h().
+const _sostituisci = Element.prototype.replaceChildren;
+Element.prototype.replaceChildren = function (...figli) { return _sostituisci.apply(this, figli.flat().filter((f) => f != null && f !== false)); };

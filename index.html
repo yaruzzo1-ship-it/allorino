@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#14171d">
+<title>Allorino</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<style>
+  @font-face { font-family: "Pixelify Sans"; font-style: normal; font-weight: 400 700; font-display: swap; src: url("fonts/pixelify-sans-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC; }
+  @font-face { font-family: "Pixelify Sans"; font-style: normal; font-weight: 400 700; font-display: swap; src: url("fonts/pixelify-sans-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+1E00-1EFF; }
+
+  :root {
+    --sfondo: #fff; --carta: #f4f6fb; --testo: #151b26; --tenue: #5a6478; --bordo: #c9d1df;
+    --oggi: #1f5fbf; --corsi: #247a52; --timer: #c4501c; --grafici: #7b3fb5;
+    --alloro: #2f7d4f; --rosso: #b3261e;
+    --mat: #5b9bff; --cla: #4cc38a; --mod: #a78bfa; --astro: #ff9f43; --lab: #2ec4d6; --inf: #f472b6; --tes: #c4d65a; /* stesse tinte dei grafici */
+    --inchiostro: #171717; --oro: #f0b63a; --crema: #f1ede4;
+    --gioco: "Pixelify Sans", ui-monospace, monospace;
+    --su: #fff; /* testo sopra i colori pieni */
+  }
+  /* tema scuro: come le altre app, segue il telefono; l'attributo serve a forzarlo */
+  @media (prefers-color-scheme: dark) { :root:not([data-tema="chiaro"]) { --sfondo: #14171d; --carta: #1b1f27; --testo: #e8ecf4; --tenue: #9aa4b8; --bordo: #343c4c; --oggi: #6c9bff; --corsi: #3fb27f; --timer: #ff8f55; --grafici: #b48cf2; --rosso: #ff8a80; --su: #0e1116; } :root:not([data-tema="chiaro"]) html, :root:not([data-tema="chiaro"]) { background: #0b0d11; } }
+    * { box-sizing: border-box; }
+  body { margin: 0; background: var(--sfondo); color: var(--testo); font: 16px/1.4 system-ui, sans-serif; }
+  .telefono { width: 100%; max-width: 480px; min-height: 100dvh; margin: 0 auto; background: var(--sfondo); display: flex; flex-direction: column; }
+  .schermo { flex: 1; padding: 12px 14px 90px; }
+  .scuro { background: var(--inchiostro); color: var(--crema); --sfondo: var(--inchiostro); --tenue: #9a968d; --bordo: #34322e; }
+
+  /* testata */
+  header { display: flex; align-items: center; gap: 10px; }
+  header .logo { width: 36px; height: 36px; border-radius: 9px; flex: none; }
+  header h1 { margin: 0; flex: 1; font-size: 21px; letter-spacing: -0.01em; }
+  .chip { display: inline-flex; align-items: center; gap: 5px; font: 700 15px/1 var(--gioco); padding: 7px 9px 6px; border-radius: 8px; background: var(--inchiostro); color: var(--oro); }
+  .chip svg { width: 14px; height: 17px; }
+  .chip.lv { color: var(--oro); } .chip.fila { color: #ffb067; }
+  button { font: inherit; color: inherit; background: none; border: 1px solid var(--bordo); border-radius: 10px; padding: 10px; min-height: 44px; cursor: pointer; }
+  button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline: 3px solid color-mix(in srgb, var(--accento, var(--oggi)) 70%, #fff); outline-offset: 2px; }
+
+  /* schede in basso: un colore ciascuna, come i tipi di Nodino */
+  nav { position: sticky; bottom: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 8px 14px 14px; background: var(--sfondo); border-top: 1px solid var(--bordo); }
+  nav button { display: grid; justify-items: center; gap: 3px; padding: 7px 2px 6px; min-height: 58px; font-size: 13px; font-weight: 600; border: 2px solid var(--a); border-bottom-width: 5px; border-radius: 12px; }
+  nav button svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  nav button[aria-current="page"] { background: var(--a); color: var(--su); }
+
+  /* blocchi numerati dei moduli (sono passi in sequenza) */
+  .blocco { counter-increment: passo; margin-top: 10px; padding: 8px 10px 10px; border: 1px solid color-mix(in srgb, var(--accento) 45%, var(--sfondo)); border-radius: 12px; background: color-mix(in srgb, var(--accento) 7%, var(--sfondo)); }
+  form { counter-reset: passo; }
+  .blocco h2 { margin: 0 0 6px; font-size: 14px; color: var(--accento); display: flex; align-items: center; gap: 6px; }
+  .blocco h2::before { content: counter(passo); display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--accento); color: var(--su); font-size: 12px; }
+  input, select { font: inherit; color: inherit; background: var(--sfondo); border: 1px solid var(--bordo); border-radius: 10px; padding: 10px; width: 100%; min-height: 44px; }
+  .scelta { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  .scelta > * { flex: 1; min-width: 0; }
+  .scelta button { font-size: 13px; padding: 6px 4px; min-height: 44px; background: var(--sfondo); }
+  .scelta button[aria-pressed="true"] { background: var(--accento); border-color: var(--accento); color: var(--su); font-weight: 600; }
+  .grande { width: 100%; margin-top: 10px; min-height: 54px; font-size: 18px; font-weight: 700; background: var(--accento); border-color: var(--accento); color: var(--su); }
+  .scelta button.grande { background: var(--accento); border-color: var(--accento); color: var(--su); font-size: 17px; margin-top: 0; }
+  .tenue { color: var(--tenue); font-size: 13px; margin: 0; }
+  /* i numeri del tempo di studio restano a pixel, come le cifre del timer */
+  .px, .registri .t, .giorno b, .giorno span, .esito, .stat b { font-family: var(--gioco); font-weight: 700; }
+  .registri .t { font-size: 16px; } .registri small { font-size: 13px; } .giorno span { font-size: 14px; color: var(--tenue); } .giorno b { font-size: 17px; } .esito { font-size: 16px; }
+  .dafare { margin-top: 12px; border: 2px solid var(--accento); border-radius: 12px; padding: 0 10px 8px; }
+  .dafare summary { display: flex; align-items: center; gap: 6px; padding: 12px 0; font-weight: 700; cursor: pointer; list-style: none; }
+  .dafare summary::-webkit-details-marker { display: none; }
+  .dafare summary::before { content: "▾"; margin-right: 4px; color: var(--tenue); }
+  .dafare:not([open]) summary::before { content: "▸"; }
+  .cn { margin-left: auto; min-width: 24px; text-align: center; padding: 1px 7px; border-radius: 12px; font-size: 12px; font-weight: 700; background: color-mix(in srgb, var(--k) 20%, var(--sfondo)); color: var(--k); }
+  .cn + .cn { margin-left: 0; }
+  .cn.r { --k: var(--r); } .cn.a { --k: var(--a); } .cn.g { --k: var(--g); } .cn.b { --k: var(--b); }
+  .dafare .gr:first-of-type { margin-top: 4px; }
+  .dafare.agg-det .agg { margin: 0; border: 0; padding: 0 0 4px; }
+  .ultime { margin-top: 18px; }
+  .ultime h2 { margin: 0 0 6px; font-size: 14px; color: var(--tenue); }
+  .ultime ul { list-style: none; margin: 0; padding: 0; }
+  .ultime li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 4px 4px 12px; margin-bottom: 6px; border: 1px solid var(--bordo); border-radius: 10px; font-size: 14px; }
+  .ultime button { flex: none; min-height: 40px; padding: 6px 10px; font-size: 14px; font-weight: 600; }
+  .testa-ult { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .testa-ult h2 { margin: 0; }
+  .testa-ult button { min-height: 40px; padding: 6px 12px; font-size: 14px; font-weight: 600; }
+  .ultime li { padding: 10px 12px; color: var(--tenue); }
+  .corso-reg { margin: 0 0 8px; font-size: 13px; color: var(--tenue); }
+  button.piccolo { flex: 1; min-height: 40px; padding: 4px 8px; font-size: 13px; color: var(--tenue); }
+  /* urgenza come in Nodino: scaduti rosso, oggi arancio, domani e dopodomani giallo, poi i 7 giorni */
+  :root { --r: #d32f2f; --a: #f57c00; --g: #f5c400; --b: #6f7f9c; }
+  :root[data-tema="scuro"] { --r: #ff8a80; --a: #ffab5c; --g: #ffd84d; --b: #9bb0d3; }
+  .gr { display: flex; align-items: center; gap: 8px; margin: 16px 0 6px; font-size: 14px; }
+  .gr.r { color: var(--r); } .gr.a { color: var(--a); } .gr.g { color: var(--g); } .gr.b { color: var(--b); }
+  .gr .n { margin-left: auto; min-width: 24px; text-align: center; padding: 1px 7px; border-radius: 12px; font-size: 12px; font-weight: 700; color: var(--su); background: currentColor; }
+  .gr .n { background: color-mix(in srgb, currentColor 22%, var(--sfondo)); color: inherit; }
+  .sc { flex: none; padding: 3px 8px; border-radius: 8px; font-size: 12px; font-weight: 600; background: color-mix(in srgb, var(--k) 16%, var(--sfondo)); color: var(--k); }
+  .sc.r { --k: var(--r); } .sc.a { --k: var(--a); } .sc.g { --k: var(--g); } .sc.b { --k: var(--b); }
+  .azione { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; padding: 4px 4px 4px 12px; border-radius: 10px; background: var(--testo); color: var(--sfondo); font-size: 14px; }
+  .azione button { flex: none; border-color: var(--sfondo); color: var(--sfondo); font-weight: 700; min-height: 40px; }
+  .fasce small { display: block; opacity: .75; font-size: 11px; }
+  .fasce button { min-height: 52px; }
+  .cam { font-size: 12px; color: var(--tenue); } .cam input { margin-top: 3px; }
+  .quota { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--accento) 12%, var(--sfondo)); border: 1px solid color-mix(in srgb, var(--accento) 40%, var(--sfondo)); }
+  .quota b { display: block; font-size: 15px; } .quota span { font-size: 13px; color: var(--tenue); }
+  button.mod { min-height: 40px; padding: 6px 12px; font-size: 14px; flex: none; }
+  .testa-sez { display: flex; align-items: center; justify-content: space-between; margin-top: 16px; }
+  .testa-sez h2 { margin: 0; }
+  .agg { margin-top: 12px; padding: 4px 8px 10px; border: 2px solid var(--accento); border-radius: 14px; }
+  .esito { margin: 8px 2px 0; font-size: 14px; font-weight: 600; color: var(--corsi); }
+  .ordine { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 10px 6px 10px 12px; }
+  .ordine .t { flex: 1; min-width: 0; font-size: 15px; }
+  .ordine button { flex: none; width: 44px; padding: 0; font-size: 20px; }
+  .enorme { width: 100%; margin-top: 14px; min-height: 76px; font-size: 26px; font-weight: 700; border-radius: 14px; background: var(--accento); border-color: var(--accento); color: var(--su); }
+  .corso.aperto { border: 2px solid var(--corsi); background: color-mix(in srgb, var(--corsi) 5%, var(--sfondo)); }
+  .giorno { display: flex; justify-content: space-between; align-items: baseline; margin: 14px 0 6px; font-size: 13px; color: var(--tenue); }
+  .giorno b { font-size: 15px; color: var(--testo); }
+  .registri li { gap: 8px; }
+  .registri .mod { flex: none; min-height: 40px; padding: 6px 12px; font-size: 14px; }
+  .lista li.aperta { display: block; padding: 8px; border: 2px solid var(--accento); }
+  .modifica-reg label { font-size: 12px; color: var(--tenue); display: block; }
+  .modifica-reg input { margin-top: 3px; }
+  h2 { font-size: 15px; margin: 16px 0 6px; }
+
+  /* elenco task: cerchio per spuntare, il testo si tocca per modificare */
+  ul.lista { list-style: none; padding: 0; margin: 0; }
+  .lista li { display: flex; align-items: center; gap: 6px; min-height: 52px; margin-bottom: 6px; padding: 2px 6px 2px 4px; border: 1px solid var(--bordo); border-radius: 10px; }
+  .tondo { flex: none; width: 44px; height: 44px; border-radius: 50%; padding: 0; display: grid; place-items: center; }
+  .tondo svg { width: 20px; height: 20px; stroke: var(--su); stroke-width: 3; fill: none; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
+  .fatta .tondo { background: var(--oggi); border-color: var(--oggi); } .fatta .tondo svg { opacity: 1; }
+  .fatta .voce span.t { text-decoration: line-through; color: var(--tenue); }
+  .voce { flex: 1; min-width: 0; border: 0; text-align: left; padding: 4px; min-height: 44px; }
+  .voce span.t { display: block; font-size: 15px; }
+  .voce small { display: flex; align-items: center; gap: 6px; color: var(--tenue); font-size: 12px; }
+  .area { display: inline-block; width: 10px; height: 10px; border-radius: 3px; flex: none; }
+
+  /* corsi */
+  .corso { margin-bottom: 10px; padding: 10px 10px 8px; border: 1px solid var(--bordo); border-radius: 12px; }
+  .corso h2 { margin: 0; font-size: 15px; display: flex; align-items: center; gap: 7px; }
+  .corso .riga { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; font-size: 13px; }
+  .corso a { color: var(--oggi); font-weight: 600; text-underline-offset: 3px; }
+  .blocchetti { display: flex; gap: 3px; margin-top: 6px; }
+  .blocchetti i { flex: 1; height: 8px; border-radius: 2px; background: var(--bordo); }
+  .blocchetti i.p { background: var(--c); }
+  .conto { margin-top: 8px; padding: 7px 10px; border-radius: 8px; background: color-mix(in srgb, var(--rosso) 9%, var(--sfondo)); font-size: 14px; font-weight: 600; display: flex; justify-content: space-between; gap: 8px; }
+  .conto.vera { background: color-mix(in srgb, var(--rosso) 12%, var(--sfondo)); }
+  .conto.scad { background: color-mix(in srgb, var(--astro) 14%, var(--sfondo)); }
+  .conto span:last-child { font-weight: 400; color: var(--tenue); }
+  .data-form { margin-top: 8px; padding: 8px; border: 2px solid var(--corsi); border-radius: 12px; background: color-mix(in srgb, var(--corsi) 6%, var(--sfondo)); }
+  .corso .fissa { width: 100%; margin-top: 8px; min-height: 44px; font-size: 14px; font-weight: 600; }
+
+  /* piano di studio dentro un corso */
+  .piano-btn { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 8px; padding: 8px 10px; min-height: 60px; text-align: left; border: 2px solid var(--corsi); border-radius: 12px; background: color-mix(in srgb, var(--corsi) 8%, var(--sfondo)); }
+  .piano-btn .corpo { flex: 1; min-width: 0; }
+  .piano-btn b { display: block; font-size: 15px; }
+  .piano-btn small { display: block; color: var(--tenue); font-size: 12px; margin-top: 1px; }
+  .piano-btn .freccia { font-size: 26px; color: var(--corsi); line-height: 1; }
+  .piano-btn .blocchetti { margin-top: 6px; }
+  .indietro { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 6px 12px; font-size: 14px; font-weight: 600; flex: none; }
+  .sett { display: flex; align-items: center; gap: 8px; margin: 16px 0 6px; font-size: 13px; color: var(--tenue); }
+  .sett b { color: var(--testo); font-size: 14px; }
+  .sett span { margin-left: auto; font-size: 12px; }
+  .lista li.oggi-r { border: 2px solid var(--a); }
+  .lista li.oggi-r .voce span.t { font-weight: 700; }
+  .lista li.riposo { opacity: .7; }
+  .piega { width: 100%; min-height: 44px; font-size: 14px; color: var(--tenue); font-weight: 600; margin-top: 6px; }
+
+  /* timer */
+  .timer-corso { margin-top: 12px; }
+  .digiti { font: 700 92px/1 var(--gioco); text-align: center; margin: 22px 0 4px; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; color: var(--testo); }
+  .fase { margin-top: 18px; text-align: center; font-weight: 700; font-size: 17px; color: var(--timer); }
+  .barra { display: flex; gap: 3px; margin: 16px 0 6px; }
+  .barra i { flex: 1; height: 16px; background: var(--bordo); border-radius: 2px; }
+  .barra i.p { background: var(--timer); }
+  .due { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+  .stat { padding: 10px; border: 1px solid var(--bordo); border-radius: 12px; }
+  .stat b { display: block; font: 700 22px/1.1 var(--gioco); margin-top: 2px; }
+  .stat span { font-size: 12px; color: var(--tenue); }
+
+  /* scheda giocatore (solo qui il gioco prende la scena) */
+  .hud { margin-top: 12px; padding: 12px; border-radius: 14px; background: #201f1c; border: 1px solid #34322e; }
+  .hud .alto { display: flex; gap: 12px; align-items: center; }
+  .medaglia { flex: none; width: 74px; height: 82px; position: relative; }
+  .medaglia svg { width: 100%; height: 100%; }
+  .medaglia b { position: absolute; inset: 0; display: grid; place-items: center; font: 700 36px/1 var(--gioco); color: var(--oro); padding-top: 4px; }
+  .hud .titolo { font: 700 22px/1.1 var(--gioco); color: var(--crema); }
+  .hud .sotto { font-size: 12.5px; color: var(--tenue); margin-top: 3px; }
+  .xp { display: flex; gap: 2px; margin-top: 12px; }
+  .xp i { flex: 1; height: 14px; background: #2e2c28; border-radius: 1px; }
+  .xp i.p { background: var(--oro); }
+  .xpnum { display: flex; justify-content: space-between; font: 400 14px/1 var(--gioco); color: var(--crema); margin-top: 7px; }
+  .serie { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 8px 10px; border-radius: 10px; background: #171717; }
+  .serie svg { width: 26px; height: 32px; flex: none; }
+  .serie b { font: 700 30px/1 var(--gioco); color: var(--crema); }
+  .serie span { font-size: 12.5px; color: var(--tenue); line-height: 1.25; }
+  .attr { display: grid; grid-template-columns: 1fr; gap: 6px; margin-top: 12px; }
+  .attr div { display: grid; grid-template-columns: 10px 1fr 38px 78px; gap: 8px; align-items: center; font-size: 12.5px; }
+  .attr em { font: 700 13px/1 var(--gioco); font-style: normal; }
+  .attr .mini { display: flex; gap: 2px; }
+  .attr .mini i { flex: 1; height: 8px; background: #2e2c28; border-radius: 1px; }
+  .attr .mini i.p { background: var(--c); }
+  .grafico { display: block; width: 100%; height: auto; border-radius: 10px; margin-top: 12px; border: 1px solid #2a2927; }
+  .nota-g { font-size: 12px; color: var(--tenue); margin: 6px 2px 0; }
+
+  @media (prefers-reduced-motion: no-preference) { .xp i.p:last-of-type { animation: acceso 2.4s ease-out 1; } }
+  @keyframes acceso { 0% { filter: brightness(2.2); } 100% { filter: none; } }
+
+  .nascosto, [hidden] { display: none !important; }
+  .errore { color: var(--rosso); margin: 8px 0 0; overflow-wrap: anywhere; }
+  .vuoto { color: var(--tenue); margin: 16px 2px; }
+  header .ing { min-height: 40px; width: 40px; padding: 0; display: grid; place-items: center; }
+  header .ing svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  dialog { background: var(--sfondo); color: var(--testo); border: 1px solid var(--bordo); border-radius: 12px; width: min(92vw, 420px); }
+  dialog label { display: block; margin-bottom: 10px; }
+  .grafico { cursor: zoom-in; }
+  .fasi { display: grid; grid-template-columns: repeat(4, 1fr); }
+  .fasi button { font-size: 12px; padding: 4px 2px; }
+  .ingrandita { position: fixed; inset: 0; z-index: 10; background: #000; overflow: auto; touch-action: pan-x pan-y pinch-zoom; }
+  .ingrandita img { display: block; width: 250vw; max-width: none; }
+  .ingrandita button { position: fixed; top: 10px; right: 10px; z-index: 11; background: var(--sfondo); }
+  li.fatta .voce .t { text-decoration: line-through; color: var(--tenue); }
+  @media (prefers-color-scheme: dark) { :root:not([data-tema="chiaro"]) { --r: #ff8a80; --a: #ffab5c; --g: #ffd84d; --b: #9bb0d3; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="fiamma" viewBox="-6 -9 12 18"><path d="M0-8 3-3.5 5.2 1 3.6 6.5 0 8.5-4 6.5-5.2 1-2.4-2.2-2-5Z" fill="#ff9f43"/><path d="M0-1 2 2 1.4 5.5 0 6.5-1.8 5-2 2Z" fill="#ffe08a"/></symbol>
+  <symbol id="esa" viewBox="0 0 74 82"><path d="M37 2 70 21V61L37 80 4 61V21Z" fill="#f0b63a"/><path d="M37 11 62 25.5V56.5L37 71 12 56.5V25.5Z" fill="#1f1d18"/></symbol>
+</svg>
+<div class="telefono" id="app" style="--accento: var(--oggi)">
+  <div class="schermo">
+    <header>
+      <img class="logo" src="icon-192.png" alt="" width="36" height="36">
+      <h1 id="titolo">Oggi</h1>
+      <span id="attesa" class="tenue"></span>
+      <span class="chip lv" id="chip-lv">LV 0</span>
+      <span class="chip fila"><svg aria-hidden="true"><use href="#fiamma"/></svg><b id="chip-serie">0</b></span>
+      <button id="ingranaggio" class="ing" type="button" aria-label="Impostazioni"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+    </header>
+    <p id="errore" class="errore" role="alert" hidden></p>
+    <section id="s-oggi"></section>
+    <section id="s-corsi" hidden></section>
+    <section id="s-timer" hidden></section>
+    <section id="s-grafici" hidden></section>
+  </div>
+  <nav id="nav" aria-label="Sezioni"></nav>
+</div>
+
+<dialog id="impostazioni">
+  <form method="dialog">
+    <label>Indirizzo dello script <input id="url" type="url" required placeholder="https://script.google.com/macros/s/.../exec"></label>
+    <label>Chiave segreta <input id="chiave" type="password" required autocomplete="off"></label>
+    <div class="scelta"><button value="ok" class="grande" style="margin:0">Salva</button><button value="chiudi" formnovalidate>Chiudi</button></div>
+  </form>
+</dialog>
+
+<script src="logic.js"></script>
+<script src="api.js"></script>
+<script src="oggi.js"></script>
+<script src="corsi.js"></script>
+<script src="piano.js"></script>
+<script src="timer.js"></script>
+<script src="grafici.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,183 @@
+// Schermata Timer: pomodoro o libero, minuti registrati di oggi (modificabili) e «Aggiungi una sessione».
+let timer = carica('timer', null); // { corso, modalita, inizio, pause, ultimoSegno }
+let modalitaScelta = carica('modalita', '25+5');
+let modificaAperta = '';
+// Il timer conta solo con l'app aperta e in primo piano. Se la chiudi, cambi app o blocchi lo schermo si ferma dove era e resta in
+// pausa finché non premi Riavvia. L'ultimo segno di vita (ogni secondo) copre il caso in cui il telefono chiude l'app senza avvisare.
+if (timer) { timer = congela(timer, timer.ultimoSegno ?? timer.inizio); salva('timer', timer); }
+let faseVista = '';
+// Popup (nessun suono): a che ora ricontrollare il telefono. Si apre all'avvio, alla ripresa e a ogni cambio di fase.
+function popupRicontrolla() {
+  const ora = timer && ricontrolla(timer, Date.now());
+  if (!ora || document.getElementById('ricontrolla')) return;
+  const d = h('dialog', { id: 'ricontrolla' }, h('form', { method: 'dialog' }, h('p', { style: 'font-size:18px;margin:0 0 12px' }, `Ricontrolla il telefono alle ${ora}`), h('button', { class: 'grande', style: 'margin:0;min-height:48px' }, 'Ok')));
+  d.addEventListener('close', () => d.remove());
+  document.body.append(d);
+  d.showModal();
+}
+function fermaTimer() { if (timer) { timer = congela(timer, Date.now()); salva('timer', timer); } }
+const daInput = (v) => quandoDa(v.slice(0, 10), v.slice(11, 16));
+const perInput = (iso) => { const d = new Date(iso); return `${giornoLocale(d)}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+const mmss = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); const h = Math.floor(s / 3600); const m = Math.floor((s % 3600) / 60); return (h ? `${h}:${String(m).padStart(2, '0')}` : String(m).padStart(2, '0')) + ':' + String(s % 60).padStart(2, '0'); };
+const salvaTimer = () => salva('timer', timer);
+
+function oggiSuCorso(corsoId) {
+  const s = vista();
+  return s ? s.sessioni.filter((x) => x.corsoId === corsoId).reduce((t, x) => t + minutiNelGiorno(x, s.oggi), 0) : 0;
+}
+
+function concludi(adesso = Date.now()) {
+  const c = timerConcludi(timer, adesso);
+  const corsoId = timer.corso;
+  if (c.minuti < 1) { timer = null; salvaTimer(); mostraErrore('Sessione sotto 1 minuto: non l\'ho salvata.'); return disegnaTimer(); }
+  const s = vista();
+  const v = validaSessione({ inizio: c.inizio, fine: c.fine, pausa: c.pausaMin }, s ? s.sessioni : [], adesso, { conferma: true });
+  if (!v.ok) { mostraErrore(`Non posso salvare: ${v.errore}. Usa «Aggiungi una sessione» per correggere gli orari.`); return; }
+  mostraErrore('');
+  const corso = s && s.corsi.find((x) => x.id === corsoId);
+  accoda('sessioneCrea', { id: nuovoId(), corsoId, inizio: c.inizio, fine: c.fine, pausa: c.pausaMin, origine: 'Timer', conferma: true }, `Sessione: ${corso ? corso.nome : ''}, ${ore(c.minuti)}`);
+  timer = null;
+  salvaTimer();
+  disegnaTimer();
+}
+
+// Toglie l'ultima sessione salvata: se non è ancora partita basta toglierla dalla coda, altrimenti si elimina da Notion.
+function annullaUltimoInvio() {
+  const inCoda = [...coda.voci].reverse().find((o) => o.azione === 'sessioneCrea');
+  if (inCoda) { coda.voci = coda.voci.filter((o) => o !== inCoda); coda.storico = coda.storico.filter((o) => o !== inCoda); salvaCoda(); return disegnaTimer(); }
+  const s = vista();
+  const ultima = s && s.sessioni.filter((x) => x.origine === 'Timer').sort((a, b) => (a.inizio < b.inizio ? 1 : -1))[0];
+  if (!ultima) return mostraErrore('Non c\'è nessuna sessione del timer da annullare oggi.');
+  if (confirm(`Elimino l'ultima sessione salvata (${orario(ultima.inizio)}, ${ultima.corso})?`)) accoda('sessioneElimina', { id: ultima.id }, `Eliminata la sessione delle ${orario(ultima.inizio)}`);
+}
+
+function aggiornaCifre() {
+  if (!timer) return;
+  const c = timerCalcola(timer, Date.now());
+  const ciclo = MODALITA[timer.modalita];
+  $('t-fase').textContent = c.manuale ? 'In pausa' : c.fase === 'studio' ? 'Studio' : 'Pausa';
+  $('t-cifre').textContent = c.restanoMs === null ? mmss(c.studioMs) : mmss(c.restanoMs);
+  const lunghezza = ciclo ? (c.fase === 'studio' ? ciclo[0] : ciclo[1]) * 60000 : 3600000;
+  const dentro = c.restanoMs === null ? c.studioMs % 3600000 : lunghezza - c.restanoMs;
+  $('t-barra').childNodes.forEach((i, k) => i.classList.toggle('p', k < Math.round((dentro / lunghezza) * 26)));
+  $('t-sessione').textContent = ore(c.studioMs / 60000);
+  $('t-oggi').textContent = ore(oggiSuCorso(timer.corso) + c.studioMs / 60000);
+  $('t-pausa').textContent = c.manuale ? 'Riavvia' : 'Pausa';
+  const ora = ricontrolla(timer, Date.now());
+  $('t-ricontrolla').hidden = !ora;
+  $('t-ricontrolla').textContent = ora ? `Ricontrolla il telefono alle ${ora}` : '';
+  const vista = c.manuale ? 'ferma' : c.fase;
+  if (faseVista && vista !== faseVista && vista !== 'ferma') popupRicontrolla(); // cambio di fase
+  faseVista = vista;
+  if (!c.manuale) { timer.ultimoSegno = Date.now(); salvaTimer(); } // ultimo segno di vita, ogni secondo
+}
+
+function iniziaTimer() {
+  const radice = $('s-timer');
+  const modi = h('div', { class: 'scelta', role: 'group', 'aria-label': 'Modalità' }, Object.keys(MODALITA).map((m) => h('button', { type: 'button', 'aria-pressed': m === modalitaScelta, onclick: (e) => {
+    if (timer) return; // a timer avviato la modalità non cambia
+    modalitaScelta = m; salva('modalita', m);
+    modi.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b === e.currentTarget));
+  } }, m === 'libero' ? 'Libero' : m.replace('+', ' + '))));
+  const barra = h('div', { class: 'barra', id: 't-barra', 'aria-hidden': 'true' }, Array.from({ length: 26 }, () => h('i')));
+  // aggiungi una sessione
+  const aCorso = h('select', { id: 'a-corso', 'aria-label': 'Corso' });
+  const aIni = h('input', { type: 'datetime-local', 'aria-label': 'Inizio' }), aFin = h('input', { type: 'datetime-local', 'aria-label': 'Fine' });
+  const aConf = h('input', { type: 'checkbox', id: 'a-conf' });
+  const aEsito = h('p', { class: 'esito', role: 'status' });
+  const valuta = () => {
+    if (!aIni.value || !aFin.value) { aEsito.textContent = ''; return null; }
+    const s = vista();
+    const v = validaSessione({ inizio: daInput(aIni.value), fine: daInput(aFin.value), pausa: 0 }, s ? s.sessioni : [], Date.now(), { conferma: aConf.checked });
+    aEsito.textContent = v.ok ? `Durata ${ore(v.minuti)}` : v.serveConferma ? 'Dura più di 12 ore: spunta la conferma.' : v.errore[0].toUpperCase() + v.errore.slice(1);
+    aEsito.style.color = v.ok ? 'var(--corsi)' : 'var(--rosso)';
+    aConfRiga.hidden = !v.serveConferma;
+    return v;
+  };
+  const aConfRiga = h('label', { hidden: true }, aConf, ' Confermo, è una sessione lunga');
+  [aIni, aFin, aConf].forEach((c) => c.addEventListener('input', valuta));
+  const aggiungi = h('details', { class: 'dafare agg-det', id: 'aggiungi' }, h('summary', {}, 'Aggiungi una sessione'),
+    h('form', { class: 'agg', onsubmit: (e) => e.preventDefault() },
+      h('section', { class: 'blocco' }, h('h2', {}, 'Corso'), aCorso),
+      h('section', { class: 'blocco' }, h('h2', {}, 'Inizio'), aIni),
+      h('section', { class: 'blocco' }, h('h2', {}, 'Fine'), aFin),
+      aConfRiga, aEsito,
+      h('button', { class: 'grande', type: 'button', style: 'margin-top:6px', onclick: () => {
+        const v = valuta();
+        if (!aCorso.value) return mostraErrore('Scegli il corso.');
+        if (!v || !v.ok) return;
+        mostraErrore('');
+        accoda('sessioneCrea', { id: nuovoId(), corsoId: aCorso.value, inizio: daInput(aIni.value), fine: daInput(aFin.value), pausa: 0, origine: 'Aggiunta a mano', conferma: aConf.checked }, `Sessione aggiunta: ${ore(v.minuti)}`);
+        aIni.value = ''; aFin.value = ''; aEsito.textContent = '';
+      } }, 'Aggiungi la sessione')));
+
+  radice.append(
+    h('div', { class: 'timer-corso' }, h('select', { id: 't-sel', 'aria-label': 'Corso che stai studiando' }), modi),
+    h('div', { id: 't-fuori' }, h('button', { class: 'enorme', id: 't-avvia', type: 'button', onclick: () => {
+      if (!$('t-sel').value) return mostraErrore('Scegli il corso che stai studiando.');
+      mostraErrore('');
+      timer = { corso: $('t-sel').value, modalita: modalitaScelta, inizio: Date.now(), pause: [], ultimoSegno: Date.now() };
+      salvaTimer(); disegnaTimer();
+      popupRicontrolla();
+    } }, 'Avvia')),
+    h('div', { id: 't-vivo', hidden: true },
+      h('div', { class: 'fase', id: 't-fase' }), h('div', { class: 'digiti', id: 't-cifre', role: 'timer' }), barra,
+      h('p', { class: 'tenue', id: 't-ricontrolla', style: 'text-align:center;margin:0 0 8px', hidden: true }),
+      h('div', { class: 'due' }, h('div', { class: 'stat' }, h('span', {}, 'Questa sessione'), h('b', { id: 't-sessione' })), h('div', { class: 'stat' }, h('span', {}, 'Oggi su questo corso'), h('b', { id: 't-oggi' }))),
+      h('button', { class: 'enorme', id: 't-pausa', type: 'button', onclick: () => {
+        const ultima = timer.pause[timer.pause.length - 1];
+        if (ultima && ultima.a === null) ultima.a = Date.now(); else timer.pause.push({ da: Date.now(), a: null });
+        salvaTimer(); aggiornaCifre();
+        if (!timer.pause.some((p) => p.a === null)) popupRicontrolla(); // ripreso
+      } }, 'Pausa'),
+      h('div', { class: 'scelta' }, h('button', { type: 'button', style: 'min-height:48px;font-weight:600;flex:2', onclick: () => concludi() }, 'Concludi e salva'))),
+    h('div', { class: 'scelta' }, h('button', { type: 'button', class: 'piccolo', onclick: annullaUltimoInvio }, 'Annulla ultimo invio')),
+    aggiungi,
+    h('h2', {}, 'Minuti registrati'),
+    h('div', { id: 't-registrati' }));
+  setInterval(() => { if (timer) aggiornaCifre(); }, 1000);
+}
+
+function rigaSessione(x, oggi) {
+  const aperta = modificaAperta === x.id;
+  const ini = h('input', { type: 'datetime-local', value: x.fine ? perInput(x.inizio) : '', 'aria-label': 'Inizio' });
+  const fin = h('input', { type: 'datetime-local', value: x.fine ? perInput(x.fine) : '', 'aria-label': 'Fine' });
+  const s = vista();
+  return h('li', { class: aperta ? 'aperta' : '' },
+    aperta
+      ? h('div', { class: 'modifica-reg' }, h('p', { class: 'corso-reg' }, x.corso),
+        h('div', { class: 'scelta', style: 'margin-top:0' }, h('label', {}, 'Inizio', ini), h('label', {}, 'Fine', fin)),
+        h('div', { class: 'scelta' },
+          h('button', { type: 'button', class: 'grande', style: 'min-height:44px;font-size:15px;margin:0', onclick: () => {
+            const v = validaSessione({ inizio: daInput(ini.value), fine: daInput(fin.value), pausa: x.pausa || 0 }, s.sessioni, Date.now(), { conferma: true, escludi: x.id });
+            if (!v.ok) return mostraErrore(`Non posso salvare: ${v.errore}.`);
+            mostraErrore('');
+            accoda('sessioneModifica', { id: x.id, inizio: daInput(ini.value), fine: daInput(fin.value) }, `Modificata la sessione delle ${orario(daInput(ini.value))}`);
+            modificaAperta = ''; disegnaTimer();
+          } }, 'Salva'),
+          h('button', { type: 'button', style: 'color:var(--rosso);border-color:var(--rosso)', onclick: () => { accoda('sessioneElimina', { id: x.id }, `Eliminata la sessione delle ${orario(x.inizio)}`); modificaAperta = ''; disegnaTimer(); } }, 'Elimina')))
+      : [h('div', { class: 'voce' }, h('span', { class: 't' }, x.fine ? `Dalle ${orario(x.inizio)} alle ${orario(x.fine)}` : 'Solo il giorno'),
+        h('small', {}, h('span', { class: 'px' }, ore(minutiNelGiorno(x, oggi))), `, ${x.corso}`)),
+      x.fine ? h('button', { type: 'button', class: 'mod', onclick: () => { modificaAperta = x.id; disegnaTimer(); } }, 'Modifica') : null]);
+}
+
+function disegnaTimer() {
+  const s = vista();
+  if (!s) { $('t-registrati').replaceChildren(h('p', { class: 'vuoto' }, 'Apri le impostazioni e inserisci indirizzo e chiave dello script.')); return; }
+  selezionaCorso($('t-sel'), s.corsi, 'Scegli il corso');
+  selezionaCorso($('a-corso'), s.corsi, 'Scegli il corso');
+  if (timer && !$('t-sel').value) $('t-sel').value = timer.corso;
+  if (timer) $('t-sel').disabled = true; else $('t-sel').disabled = false;
+  $('t-fuori').hidden = !!timer;
+  $('t-vivo').hidden = !timer;
+  aggiornaCifre();
+  // Le sessioni di oggi e di ieri, tutte modificabili.
+  const gruppo = (g, nome, sempre) => {
+    const lista = s.sessioni.filter((x) => minutiNelGiorno(x, g) > 0 || giornoDi(x.inizio) === g).sort((a, b) => (a.inizio < b.inizio ? 1 : -1));
+    if (!lista.length && !sempre) return null;
+    const tot = lista.reduce((n, x) => n + minutiNelGiorno(x, g), 0);
+    return [h('p', { class: 'giorno' }, h('b', {}, nome), h('span', {}, `${ore(tot)} in ${lista.length} ${lista.length === 1 ? 'sessione' : 'sessioni'}`)),
+      lista.length ? h('ul', { class: 'lista registri' }, lista.map((x) => rigaSessione(x, g))) : h('p', { class: 'vuoto' }, 'Nessuna sessione registrata oggi.')];
+  };
+  $('t-registrati').replaceChildren(gruppo(s.oggi, 'Oggi', true), gruppo(piuGiorni(s.oggi, -1), 'Ieri', false));
+}
