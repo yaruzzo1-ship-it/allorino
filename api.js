@@ -90,10 +90,11 @@ function demo(azione, corpo) {
     const c = (n, nome, categoria, extra) => ({ id: `00000000-0000-4000-8000-00000000000${n}`, nome, categoria, anno: '2° anno', stato: 'Studio in corso', n, drive: 'https://drive.google.com', dataEsame: '', tipoData: '', ...extra });
     const t = (n, titolo, corsoId, quando, extra) => ({ id: `00000000-0000-4000-8000-0000000001${n}`, titolo, corsoId, quando, unita: '', totale: 0, svolto: 0, fatto: false, giorni: {}, ...extra });
     statoDemo = { ok: true, oggi, corsi: [c(1, 'Radiation and Detectors', 'Fisica moderna'), c(2, 'Statistical Physics I', 'Fisica moderna', { dataEsame: piuGiorni(oggi, 19), tipoData: 'Esame' }), c(3, 'Computational Astrophysics', 'Astrofisica e cosmologia', { dataEsame: piuGiorni(oggi, 6), tipoData: 'Scadenza di studio' }),
-        c(4, 'Applied Statistics', 'Matematica', { stato: 'Fatto' }), c(5, '[T] Analisi 1', 'Matematica', { anno: 'Triennale', stato: 'Fatto' })],
+        c(4, 'Applied Statistics', 'Matematica', { stato: 'Fatto', voto: 28 }), c(5, '[T] Analisi 1', 'Matematica', { anno: 'Triennale', stato: 'Fatto' })],
       task: [t(1, 'Consegnare esercizi', '00000000-0000-4000-8000-000000000001', piuGiorni(oggi, -1)), t(2, 'Transizioni di fase', '00000000-0000-4000-8000-000000000002', piuGiorni(oggi, 19), { unita: 'Pagine', totale: 210, svolto: 150 }), t(3, 'Ripasso Feynman', '00000000-0000-4000-8000-000000000001', piuGiorni(oggi, 3)),
         t(4, 'Studio dei capitoli', '00000000-0000-4000-8000-000000000001', piuGiorni(oggi, 4), { unita: 'Capitoli', totale: 7, svolto: 1.5 }),
-        t(5, 'Mandare la mail', '00000000-0000-4000-8000-000000000001', piuGiorni(oggi, -2), { fatto: true, modificata: new Date(Date.now() - 2 * 86400000).toISOString() })],
+        t(5, 'Mandare la mail', '00000000-0000-4000-8000-000000000001', piuGiorni(oggi, -2), { fatto: true, modificata: new Date(Date.now() - 2 * 86400000).toISOString() }),
+        t(6, 'Vecchia consegna', '00000000-0000-4000-8000-000000000001', piuGiorni(oggi, -12), { fatto: true, modificata: new Date(Date.now() - 10 * 86400000).toISOString() })],
       promemoria: [{ id: '00000000-0000-4000-8000-000000000201', titolo: 'Prenotare l\'aula studio', quando: `${oggi}T18:00:00+01:00`, fatto: false }], sessioni: [] };
   }
   if (azione === 'stato') return JSON.parse(JSON.stringify(statoDemo));

@@ -111,6 +111,8 @@
   /* corsi completati e triennale: bordo rosso e sfondo leggero */
   .corso.completo { border: 2px solid var(--rosso); background: color-mix(in srgb, var(--rosso) 8%, var(--sfondo)); }
   details.fatte { margin-top: 10px; }
+  .dafare.triennale { border-color: var(--rosso); background: color-mix(in srgb, var(--rosso) 5%, var(--sfondo)); }
+  .voto { margin-left: auto; font: 700 20px/1 var(--gioco); color: var(--rosso); }
   .corso.completo.aperto { border-color: var(--rosso); background: color-mix(in srgb, var(--rosso) 8%, var(--sfondo)); }
   details.fatte summary { display: flex; align-items: center; gap: 6px; min-height: 44px; font-weight: 600; cursor: pointer; }
   details.fatte summary { list-style: none; }
@@ -122,6 +124,7 @@
   .giorno { display: flex; justify-content: space-between; align-items: baseline; margin: 14px 0 6px; font-size: 13px; color: var(--tenue); }
   .giorno b { font-size: 15px; color: var(--testo); }
   .registri li { gap: 8px; }
+  .registri .voce small { gap: 16px; }
   .registri .mod { flex: none; min-height: 40px; padding: 6px 12px; font-size: 14px; }
   .lista li.aperta { display: block; padding: 8px; border: 2px solid var(--accento); }
   .modifica-reg label { font-size: 12px; color: var(--tenue); display: block; }

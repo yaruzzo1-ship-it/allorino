@@ -227,7 +227,7 @@ function applicaOperazioni(stato, ops) {
     else if (azione === 'pianoGiorni' && task(c.id)) task(c.id).giorni = c.giorni;
     else if (azione === 'segnalibro' && task(c.id)) { task(c.id).svolto = c.svolto; if (task(c.id).totale) { task(c.id).fatto = c.svolto >= task(c.id).totale; task(c.id).modificata = adesso; } }
     else if (azione === 'corsoData') Object.assign(s.corsi.find((x) => x.id === c.corsoId) || {}, { dataEsame: c.data, tipoData: c.tipo });
-    else if (azione === 'corsoStato') Object.assign(s.corsi.find((x) => x.id === c.corsoId) || {}, { stato: c.fatto ? 'Fatto' : 'Studio in corso' });
+    else if (azione === 'corsoStato') Object.assign(s.corsi.find((x) => x.id === c.corsoId) || {}, { stato: c.fatto ? 'Fatto' : 'Studio in corso', ...(c.fatto ? { voto: c.voto || null, lode: !!c.lode } : {}) });
     else if (azione === 'corsiOrdine') c.ordine.forEach((id, i) => { const k = s.corsi.find((x) => x.id === id); if (k) k.n = i + 1; });
     else if (azione === 'sessioneElimina') s.sessioni = s.sessioni.filter((x) => x.id !== c.id);
     else if (azione === 'sessioneModifica') Object.assign(s.sessioni.find((x) => x.id === c.id) || {}, { inizio: c.inizio, fine: c.fine });

@@ -137,7 +137,7 @@ function rigaSessione(x, oggi) {
           } }, 'Salva'),
           h('button', { type: 'button', style: 'color:var(--rosso);border-color:var(--rosso)', onclick: () => { accoda('sessioneElimina', { id: x.id }, `Eliminata la sessione delle ${orario(x.inizio)}`); modificaAperta = ''; disegnaTimer(); } }, 'Elimina')))
       : [h('div', { class: 'voce' }, h('span', { class: 't' }, x.fine ? `Dalle ${orario(x.inizio)} alle ${orario(x.fine)}` : 'Solo il giorno'),
-        h('small', {}, h('span', { class: 'px' }, ore(minutiNelGiorno(x, oggi))), `, ${x.corso}`)),
+        h('small', {}, h('span', { class: 'px' }, ore(minutiNelGiorno(x, oggi))), h('span', {}, x.corso))),
       x.fine ? h('button', { type: 'button', class: 'mod', onclick: () => { modificaAperta = x.id; disegnaTimer(); } }, 'Modifica') : null]);
 }
 
