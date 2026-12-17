@@ -148,15 +148,16 @@ function pillolaQuando(quando, oggi, ora) {
   return quando.length > 10 && ora ? `${giorno} ${ora}` : giorno;
 }
 
-// Scaduti (rosso), oggi (arancio), domani e dopodomani (giallo), entro 7 giorni. Le voci senza data o più lontane restano fuori.
+// Scaduti (rosso), oggi (arancio), domani e dopodomani (giallo), entro 7 giorni, entro 30 giorni. Le voci senza data o più lontane restano fuori.
 function gruppiUrgenza(voci, oggi) {
-  const g = { scaduti: [], oggi: [], presto: [], settimana: [] };
+  const g = { scaduti: [], oggi: [], presto: [], settimana: [], mese: [] };
   voci.filter((v) => v.quando).sort((x, y) => (x.quando < y.quando ? -1 : 1)).forEach((v) => {
     const d = giorniTra(oggi, giornoDi(v.quando));
     if (d < 0) g.scaduti.push(v);
     else if (d === 0) g.oggi.push(v);
     else if (d <= 2) g.presto.push(v);
     else if (d <= 7) g.settimana.push(v);
+    else if (d <= 30) g.mese.push(v);
   });
   return g;
 }

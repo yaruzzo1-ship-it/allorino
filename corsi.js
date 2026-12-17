@@ -27,12 +27,20 @@ const fattaVecchia = (t, oggi) => t.fatto && !fattaDaPoco(t, oggi);
 // Il voto in alto a destra: «28» o «30L».
 const votoDi = (c) => (c.voto ? `${c.voto}${c.lode ? 'L' : ''}` : '');
 
-function rigaTask(t) {
+// «entro il lun 21 dic 21:00»: giorno, data e, se c'è, l'ora; il colore è quello dell'urgenza come in Da fare.
+function entroIl(quando, oggi) {
+  const d = giorniTra(oggi, giornoDi(quando));
+  const data = new Date(giornoDi(quando) + 'T12:00:00').toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, '');
+  const classe = d < 0 ? 'r' : d === 0 ? 'a' : d <= 2 ? 'g' : d <= 7 ? 'b' : 'n';
+  return h('span', { class: `sc ${classe}` }, `entro il ${data}${quando.length > 10 ? ' ' + orario(quando) : ''}`);
+}
+
+function rigaTask(t, oggi) {
   return h('li', { class: t.fatto ? 'fatta' : '' },
     h('button', { class: 'tondo', type: 'button', 'aria-label': t.fatto ? 'Segna da fare' : 'Segna fatto', onclick: () => accoda('taskSpunta', { id: t.id, fatto: !t.fatto }, `Spuntato: ${t.titolo}`) }, icona(CERCHIO)),
     h('button', { class: 'voce', type: 'button', onclick: () => apriModifica({ id: t.id, azione: 'taskModifica', titolo: t.titolo, quando: t.quando, nota: t.nota, elimina: true }) },
-      h('span', { class: 't' }, t.titolo),
-      t.quando || t.nota ? h('small', {}, t.quando ? `entro il ${giornoCorto(t.quando)}` : null, t.nota ? h('span', { class: 'nota-ic', role: 'img', 'aria-label': 'Ha una nota' }, icona(NOTA)) : null) : null));
+      h('span', { class: 't' }, t.titolo)),
+    t.quando || t.nota ? h('span', { class: 'quando' }, t.nota ? h('span', { class: 'nota-ic', role: 'img', 'aria-label': 'Ha una nota' }, icona(NOTA)) : null, t.quando ? entroIl(t.quando, oggi) : null) : null);
 }
 
 // Le task di un corso per scadenza: quelle senza data in fondo.
@@ -89,10 +97,10 @@ function dettaglio(c, s) {
         h('small', {}, `${t.unita.toLowerCase()} ${num(t.svolto)} su ${num(t.totale)}${t.quando ? ', entro ' + giornoCorto(t.quando) : ''}`),
         h('span', { class: 'blocchetti', style: `--c:${colorePer(c)};display:flex` }, Array.from({ length: 7 }, (_, i) => h('i', { class: i < Math.round((t.svolto / t.totale) * 7) ? 'p' : '' })))),
       h('span', { class: 'freccia', 'aria-hidden': 'true' }, '›'))),
-    recenti.some((t) => t.unita) ? h('ul', { class: 'lista' }, recenti.filter((t) => t.unita).map(rigaTask)) : null,
-    h('ul', { class: 'lista', style: 'margin-top:10px' }, task.map(rigaTask)),
+    recenti.some((t) => t.unita) ? h('ul', { class: 'lista' }, recenti.filter((t) => t.unita).map((t) => rigaTask(t, s.oggi))) : null,
+    h('ul', { class: 'lista', style: 'margin-top:10px' }, task.map((t) => rigaTask(t, s.oggi))),
     formNuovoTask(c),
-    vecchie.length ? h('details', { class: 'fatte' }, h('summary', {}, 'Task fatte', h('span', { class: 'cn g' }, vecchie.length)), h('ul', { class: 'lista' }, vecchie.map(rigaTask))) : null,
+    vecchie.length ? h('details', { class: 'fatte' }, h('summary', {}, 'Task fatte', h('span', { class: 'cn g' }, vecchie.length)), h('ul', { class: 'lista' }, vecchie.map((t) => rigaTask(t, s.oggi)))) : null,
     tendinaData(c),
   ];
 }

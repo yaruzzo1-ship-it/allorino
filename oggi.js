@@ -3,7 +3,7 @@ const COLORE_CAT = { Matematica: '--mat', 'Fisica classica': '--cla', 'Fisica mo
 const colorePer = (corso) => `var(${COLORE_CAT[corso && corso.categoria] || '--tenue'})`;
 
 const fo = { piano: false, data: '', ora: '', unita: 'Pagine', scadenzaEsame: true };
-const GRUPPI = [['scaduti', 'Scaduti', 'r'], ['oggi', 'Oggi', 'a'], ['presto', 'Domani e dopodomani', 'g'], ['settimana', 'Entro i prossimi 7 giorni', 'b']];
+const GRUPPI = [['scaduti', 'Scaduti', 'r'], ['oggi', 'Oggi', 'a'], ['presto', 'Domani e dopodomani', 'g'], ['settimana', 'Entro i prossimi 7 giorni', 'b'], ['mese', 'Entro i prossimi 30 giorni', 'n']];
 
 function giornoCorto(quando) {
   return new Date(giornoDi(quando) + 'T12:00:00').toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric' });
@@ -224,7 +224,7 @@ function disegnaOggi() {
   if (scadenze.length) timerSpunte = setTimeout(ridisegna, Math.min(...scadenze) + 50); // poi la voce spuntata sparisce
   $('sommario').replaceChildren('Da fare', ...GRUPPI.map(([k, , c]) => (g[k].length ? h('span', { class: `cn ${c}` }, g[k].length) : null)));
   const vuoti = GRUPPI.every(([k]) => !g[k].length);
-  $('gruppi').replaceChildren(vuoti ? h('p', { class: 'vuoto' }, 'Niente da fare nei prossimi 7 giorni.') : null,
+  $('gruppi').replaceChildren(vuoti ? h('p', { class: 'vuoto' }, 'Niente da fare nei prossimi 30 giorni.') : null,
     ...GRUPPI.filter(([k]) => g[k].length).flatMap(([k, nome, c]) => [
       h('h2', { class: `gr ${c}` }, nome, h('span', { class: 'n' }, g[k].length)),
       h('ul', { class: 'lista' }, g[k].map((v) => riga(v, k, s.oggi))),

@@ -69,7 +69,7 @@
   .dafare:not([open]) summary::before { content: "▸"; }
   .cn { margin-left: auto; min-width: 24px; text-align: center; padding: 1px 7px; border-radius: 12px; font-size: 12px; font-weight: 700; background: color-mix(in srgb, var(--k) 20%, var(--sfondo)); color: var(--k); }
   .cn + .cn { margin-left: 0; }
-  .cn.r { --k: var(--r); } .cn.a { --k: var(--a); } .cn.g { --k: var(--g); } .cn.b { --k: var(--b); }
+  .cn.r { --k: var(--r); } .cn.a { --k: var(--a); } .cn.g { --k: var(--g); } .cn.b { --k: var(--b); } .cn.n { --k: var(--tenue); }
   .dafare .gr:first-of-type { margin-top: 4px; }
   .dafare.agg-det .agg { margin: 0; border: 0; padding: 0 0 4px; }
   .ultime { margin-top: 18px; }
@@ -87,11 +87,11 @@
   :root { --r: #d32f2f; --a: #f57c00; --g: #f5c400; --b: #6f7f9c; }
   :root[data-tema="scuro"] { --r: #ff8a80; --a: #ffab5c; --g: #ffd84d; --b: #9bb0d3; }
   .gr { display: flex; align-items: center; gap: 8px; margin: 16px 0 6px; font-size: 14px; }
-  .gr.r { color: var(--r); } .gr.a { color: var(--a); } .gr.g { color: var(--g); } .gr.b { color: var(--b); }
+  .gr.r { color: var(--r); } .gr.a { color: var(--a); } .gr.g { color: var(--g); } .gr.b { color: var(--b); } .gr.n { color: var(--tenue); }
   .gr .n { margin-left: auto; min-width: 24px; text-align: center; padding: 1px 7px; border-radius: 12px; font-size: 12px; font-weight: 700; color: var(--su); background: currentColor; }
   .gr .n { background: color-mix(in srgb, currentColor 22%, var(--sfondo)); color: inherit; }
   .sc { flex: none; padding: 3px 8px; border-radius: 8px; font-size: 12px; font-weight: 600; background: color-mix(in srgb, var(--k) 16%, var(--sfondo)); color: var(--k); }
-  .sc.r { --k: var(--r); } .sc.a { --k: var(--a); } .sc.g { --k: var(--g); } .sc.b { --k: var(--b); }
+  .sc.r { --k: var(--r); } .sc.a { --k: var(--a); } .sc.g { --k: var(--g); } .sc.b { --k: var(--b); } .sc.n { --k: var(--tenue); }
   .azione { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; padding: 4px 4px 4px 12px; border-radius: 10px; background: var(--testo); color: var(--sfondo); font-size: 14px; }
   .azione button { flex: none; border-color: var(--sfondo); color: var(--sfondo); font-weight: 700; min-height: 40px; }
   .fasce small { display: block; opacity: .75; font-size: 11px; }
@@ -220,6 +220,7 @@
   .nota-ic svg.i { width: 15px; height: 15px; }
   .voce small .nota-ic { margin-left: 2px; }
   .quando { display: flex; align-items: center; gap: 6px; flex: none; }
+  .lista .sc { white-space: nowrap; }
   .lista li.esame .tondo { border: 0; }
   button.cestino { flex: 0 0 52px; display: grid; place-items: center; padding: 0; color: var(--rosso); border-color: var(--rosso); }
   button.cestino.largo { width: 100%; margin-top: 14px; }
