@@ -89,7 +89,7 @@ function disegnaPiano(s) {
   $('s-corsi').replaceChildren(
     h('div', { style: 'display:flex;align-items:center;gap:10px;margin-top:12px' },
       h('button', { type: 'button', class: 'indietro', 'aria-label': 'Torna ai corsi', onclick: chiudiPiano }, '‹ Corsi'),
-      h('div', { style: 'min-width:0' }, h('div', { style: 'font-size:12px;color:var(--tenue)' }, h('i', { class: 'area', style: `background:${colorePer(corso)};margin-right:5px` }), corso ? corso.nome : ''),
+      h('div', { style: 'min-width:0' }, h('div', { style: 'font-size:12px;color:var(--tenue)' }, h('i', { class: 'area', style: `background:${colorePer(corso)};margin-right:5px` }), corso ? nomeCorso(corso) : ''),
         h('div', { style: 'font-weight:700;font-size:17px' }, t.titolo))),
     resto > 0
       ? h('div', { class: 'quota', role: 'status' }, h('b', {}, `Restano ${num(resto)} ${unita} in ${giorni.length} ${giorni.length === 1 ? 'giorno' : 'giorni'}`),
@@ -105,7 +105,10 @@ function disegnaPiano(s) {
     fatto, ...blocchi,
     giorni.length > visibili.length ? h('button', { class: 'piega', type: 'button', onclick: () => { pianoEsteso = true; disegnaCorsi(); } }, `Mostra gli altri ${giorni.length - visibili.length} giorni, fino a ${singolare(unita)} ${num(ultimo)}`) : null,
     pianoEsteso && giorni.length > 8 ? h('button', { class: 'piega', type: 'button', onclick: () => { pianoEsteso = false; disegnaCorsi(); } }, 'Mostra meno') : null,
-    h('button', { type: 'button', class: 'cestino largo', 'aria-label': 'Elimina il piano', onclick: () => { accoda('taskElimina', { id: t.id }, `Eliminato il piano: ${t.titolo}`); chiudiPiano(); } }, icona(CESTINO)),
+    h('button', { type: 'button', class: 'cestino largo', 'aria-label': 'Elimina il piano', onclick: () => {
+      if (!confirm(`Sei sicuro di voler eliminare "${t.titolo}"?`)) return;
+      accoda('taskElimina', { id: t.id }, `Eliminato il piano: ${t.titolo}`); chiudiPiano();
+    } }, icona(CESTINO)),
     ultime);
   disegnaUltime(ultime);
 }

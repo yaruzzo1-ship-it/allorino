@@ -7,6 +7,9 @@ let dataAperta = ''; // id del corso con la tendina «Esame / Scadenza di studio
 const bozzaTask = {}; // corso → { titolo, data, ora, aperta }: il «Nuovo task» che stai scrivendo
 let votoAperto = ''; // id del corso di cui stai scegliendo il voto
 
+// Il nome con l'emoji che il corso ha su Notion (l'icona della pagina).
+const nomeCorso = (c) => (c.icona ? `${c.icona} ${c.nome}` : c.nome);
+
 function contoGiorni(c, s) {
   if (!c.dataEsame) return null;
   const d = giorniTra(s.oggi, c.dataEsame);
@@ -14,7 +17,8 @@ function contoGiorni(c, s) {
   const nome = c.tipoData === 'Scadenza di studio' ? 'Scadenza di studio' : 'Esame';
   return h('div', { class: `conto ${c.tipoData === 'Scadenza di studio' ? 'scad' : 'vera'}` },
     h('span', {}, `${nome} ${quanto}`), h('span', {}, new Date(c.dataEsame + 'T12:00:00').toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short' })),
-    h('button', { type: 'button', class: 'cestino-pic', 'aria-label': `Elimina la data: ${nome.toLowerCase()}`, onclick: () => {
+    giorniTra(s.oggi, c.dataEsame) < 0 ? null : // una data già passata non si cancella
+     h('button', { type: 'button', class: 'cestino-pic', 'aria-label': `Elimina la data: ${nome.toLowerCase()}`, onclick: () => {
       const evento = (s.esami || []).find((e) => e.titolo.endsWith(`: ${c.nome}`) && giornoDi(e.quando) === c.dataEsame);
       accoda('esameElimina', { id: evento && evento.id, corsoId: c.id }, `Eliminata la data: ${nome.toLowerCase()}, ${c.nome}`);
     } }, icona(CESTINO)));
@@ -145,7 +149,7 @@ function cartaCorso(c, s) {
       c.anno === 'Triennale' ? null : spuntaCorso(c),
       h('h2', { style: 'cursor:pointer', tabindex: 0, role: 'button', 'aria-expanded': aperto, onclick: () => { corsoAperto = aperto ? '' : c.id; disegnaCorsi(); },
         onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } } },
-        h('i', { class: 'area', style: `background:${colorePer(c)}` }), c.nome, votoDi(c) ? h('span', { class: 'voto' }, votoDi(c)) : null)),
+        h('i', { class: 'area', style: `background:${colorePer(c)}` }), nomeCorso(c), votoDi(c) ? h('span', { class: 'voto' }, votoDi(c)) : null)),
     h('div', { class: 'riga' }, c.drive ? h('a', { href: c.drive, target: '_blank', rel: 'noopener' }, 'Cartella Drive') : h('span', {}),
       h('span', { class: 'tenue' }, [daFare ? `${daFare} da fare` : 'Niente da fare', fatteN ? `, ${fatteN} fatte` : ''].join(''))),
     blocchetti(c, daFare, fatteN), contoGiorni(c, s), aperto ? dettaglio(c, s) : null);
@@ -161,7 +165,7 @@ function disegnaRiordino(s) {
       disegnaCorsi();
     } }, 'Fatto')),
     h('ul', { class: 'lista', style: 'margin-top:14px' }, riordino.map((id, i) => h('li', { class: 'ordine' },
-      h('i', { class: 'area', style: `background:${colorePer(per.get(id))}` }), h('span', { class: 't' }, per.get(id).nome),
+      h('i', { class: 'area', style: `background:${colorePer(per.get(id))}` }), h('span', { class: 't' }, nomeCorso(per.get(id))),
       h('button', { type: 'button', 'aria-label': 'Sposta su', onclick: () => sposta(i, -1) }, '↑'), h('button', { type: 'button', 'aria-label': 'Sposta giù', onclick: () => sposta(i, 1) }, '↓')))));
 }
 

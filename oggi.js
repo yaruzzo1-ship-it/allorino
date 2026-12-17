@@ -52,14 +52,12 @@ function riga(v, gruppo, oggi) {
     if (v.tipo === 'task') accoda('taskSpunta', { id: v.id, fatto: true }, `Spuntato: ${v.titolo}`);
     else accoda('segnalibro', { id: v.task.id, svolto: v.quota.a }, `Segnalibro: ${v.task.titolo}`);
   };
-  const modifica = () => (v.tipo === 'quota' ? apriSegnalibro(v.task) : apriModifica({ id: v.id, azione: v.tipo === 'task' ? 'taskModifica' : null, titolo: v.titolo, quando: v.quando, nota: v.nota, elimina: false }));
+  const modifica = () => (v.tipo === 'quota' ? apriSegnalibro(v.task) : apriModifica({ id: v.id, azione: v.tipo === 'task' ? 'taskModifica' : null, titolo: v.titolo, quando: v.quando, nota: v.nota, elimina: v.tipo === 'task' }));
   const pill = h('span', { class: `sc ${GRUPPI.find((x) => x[0] === gruppo)[2]}` }, pillola(v, oggi));
   if (v.tipo === 'esame') { // evento: senza spunta, non si modifica da qui
     return h('li', { class: 'esame' }, h('span', { class: 'tondo' }),
       h('span', { class: 'voce' }, h('span', { class: 't' }, v.titolo),
-        h('small', {}, h('i', { class: 'area', style: `background:${colorePer(v.corso)}` }), v.etichetta === 'Esame' ? 'Esame' : 'Scadenza di studio')), pill,
-      h('button', { type: 'button', class: 'cestino-pic', 'aria-label': `Elimina la data: ${v.titolo}`,
-        onclick: () => accoda('esameElimina', { id: v.id, ...(v.corso && v.corso.dataEsame === giornoDi(v.quando) && { corsoId: v.corso.id }) }, `Eliminata la data: ${v.titolo}`) }, icona(CESTINO)));
+        h('small', {}, h('i', { class: 'area', style: `background:${colorePer(v.corso)}` }), v.etichetta === 'Esame' ? 'Esame' : 'Scadenza di studio')), pill); // le date si eliminano solo da Corsi
   }
   return h('li', { class: v.fatta ? 'fatta' : '' },
     h('button', { class: 'tondo', type: 'button', 'aria-label': v.fatta ? 'Togli la spunta' : 'Segna fatto', 'aria-pressed': !!v.fatta, onclick: spunta }, icona(CERCHIO)),
