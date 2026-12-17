@@ -4,7 +4,11 @@
 const CATEGORIE = ['Matematica', 'Fisica classica', 'Fisica moderna', 'Astrofisica e cosmologia', 'Informatica', 'Tesi e tirocinio'];
 const FASCE = { Mattina: '09:00', Pomeriggio: '15:00', Tramonto: '18:00', Sera: '21:00' };
 const MODALITA = { '25+5': [25, 5], '40+10': [40, 10], '60+10': [60, 10], libero: null };
-const TITOLI = [[0, 'Matricola'], [4, 'Studente'], [8, 'Specialista'], [12, 'Veterano'], [16, 'Maestro'], [20, 'Leggenda']];
+// Livello N a ORE_PER_LIVELLO·N² ore (anche in grafici/dati.py). Tarato sul percorso vero: ~3000 ore a fine triennale (livello 27),
+// 3502 ore a dicembre 2026 con 2 corsi su 11 di magistrale (livello 29), ~5500 a fine magistrale con la tesi (livello 36-37).
+// I titoli seguono il percorso: Veterano alla laurea triennale, Maestro a metà magistrale, Leggenda alla fine.
+const ORE_PER_LIVELLO = 4;
+const TITOLI = [[0, 'Matricola'], [10, 'Studente'], [20, 'Specialista'], [27, 'Veterano'], [32, 'Maestro'], [36, 'Leggenda']];
 const ATTESA_MS = 30000; // le modifiche partono dopo 30 secondi e si annullano
 const SOGLIA_SERIE = 60; // minuti in un giorno per entrare nella serie
 const MAX_ORE_SENZA_CONFERMA = 12;
@@ -93,9 +97,9 @@ function quotaDelGiorno(task, oggi, base) {
 }
 
 function livelloDa(minuti) {
-  const ore = Math.max(minuti, 0) / 60;
-  const livello = Math.floor(Math.sqrt(ore));
-  return { livello, progresso: (ore - livello ** 2) / ((livello + 1) ** 2 - livello ** 2) };
+  const q = Math.max(minuti, 0) / 60 / ORE_PER_LIVELLO;
+  const livello = Math.floor(Math.sqrt(q));
+  return { livello, progresso: (q - livello ** 2) / ((livello + 1) ** 2 - livello ** 2) };
 }
 
 // Le cifre del giocatore: quelle «fino a ieri» vengono dal job dei grafici, i minuti di oggi si sommano qui in tempo reale.
@@ -110,7 +114,7 @@ function giocatore(stato, oggiMinuti, oggi) {
   const { livello, progresso } = livelloDa(minuti);
   const serie = s.serie_fino_a_ieri + (oggiMinuti >= SOGLIA_SERIE ? 1 : 0);
   return {
-    livello, progresso, xp: Math.round(minuti - 60 * livello ** 2), xpProssimo: 60 * ((livello + 1) ** 2 - livello ** 2),
+    livello, progresso, xp: Math.round(minuti - 60 * ORE_PER_LIVELLO * livello ** 2), xpProssimo: 60 * ORE_PER_LIVELLO * ((livello + 1) ** 2 - livello ** 2),
     serie, record: Math.max(s.record, serie), titolo: TITOLI.filter(([n]) => livello >= n).pop()[1],
   };
 }
@@ -229,12 +233,16 @@ function applicaOperazioni(stato, ops) {
     if (azione === 'taskSpunta' && task(c.id)) Object.assign(task(c.id), { fatto: c.fatto, modificata: adesso });
     else if (azione === 'promemoriaSpunta') Object.assign(s.promemoria.find((x) => x.id === c.id) || {}, { fatto: c.fatto });
     else if (azione === 'taskElimina') s.task = s.task.filter((x) => x.id !== c.id);
-    else if (azione === 'taskModifica' && task(c.id)) Object.assign(task(c.id), Object.fromEntries(Object.entries({ titolo: c.titolo, quando: c.quando, corsoId: c.corsoId }).filter(([, v]) => v !== undefined)));
-    else if (azione === 'taskCrea') s.task.push({ id: c.id, titolo: c.titolo, corsoId: c.corsoId, quando: c.quando, unita: '', totale: 0, svolto: 0, fatto: false, giorni: {} });
+    else if (azione === 'taskModifica' && task(c.id)) Object.assign(task(c.id), Object.fromEntries(Object.entries({ titolo: c.titolo, quando: c.quando, corsoId: c.corsoId, nota: c.nota }).filter(([, v]) => v !== undefined)));
+    else if (azione === 'taskCrea') s.task.push({ id: c.id, titolo: c.titolo, corsoId: c.corsoId, quando: c.quando, unita: '', totale: 0, svolto: 0, fatto: false, giorni: {}, nota: c.nota || '' });
     else if (azione === 'pianoCrea') s.task.push({ id: c.id, titolo: c.titolo, corsoId: c.corsoId, quando: c.scadenza || '', unita: c.unita, totale: c.totale, svolto: c.svolto, fatto: false, giorni: {} });
     else if (azione === 'pianoGiorni' && task(c.id)) task(c.id).giorni = c.giorni;
     else if (azione === 'segnalibro' && task(c.id)) { task(c.id).svolto = c.svolto; if (task(c.id).totale) { task(c.id).fatto = c.svolto >= task(c.id).totale; task(c.id).modificata = adesso; } }
-    else if (azione === 'corsoData') Object.assign(s.corsi.find((x) => x.id === c.corsoId) || {}, { dataEsame: c.data, tipoData: c.tipo });
+    else if (azione === 'corsoData') {
+      const corso = s.corsi.find((x) => x.id === c.corsoId);
+      Object.assign(corso || {}, { dataEsame: c.data, tipoData: c.tipo });
+      (s.esami ||= []).push({ id: c.id, titolo: `${c.tipo}: ${corso ? corso.nome : ''}`, quando: c.data, tipo: c.tipo });
+    }
     else if (azione === 'corsoStato') Object.assign(s.corsi.find((x) => x.id === c.corsoId) || {}, { stato: c.fatto ? 'Fatto' : 'Studio in corso', ...(c.fatto ? { voto: c.voto || null, lode: !!c.lode } : {}) });
     else if (azione === 'corsiOrdine') c.ordine.forEach((id, i) => { const k = s.corsi.find((x) => x.id === id); if (k) k.n = i + 1; });
     else if (azione === 'sessioneElimina') s.sessioni = s.sessioni.filter((x) => x.id !== c.id);
@@ -254,7 +262,7 @@ const nuovoId = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? cryp
 
 if (typeof module !== 'undefined') {
   module.exports = {
-    CATEGORIE, FASCE, MODALITA, ATTESA_MS, passoDi, pianoGiorni, pianoDelGiorno, quotaDelGiorno, giornoLocale, piuGiorni, quandoDa, istante, giornoDi, quotaOggi, livelloDa, giocatore,
+    CATEGORIE, FASCE, MODALITA, ATTESA_MS, passoDi, pianoGiorni, pianoDelGiorno, quotaDelGiorno, giornoLocale, piuGiorni, quandoDa, istante, giornoDi, quotaOggi, ORE_PER_LIVELLO, livelloDa, giocatore,
     minutiNelGiorno, validaSessione, applicaOperazioni, gruppiUrgenza, pillolaQuando, timerCalcola, timerConcludi, ricontrolla, Coda, nuovoId,
   };
 }

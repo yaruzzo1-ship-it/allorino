@@ -91,11 +91,12 @@ function demo(azione, corpo) {
     const t = (n, titolo, corsoId, quando, extra) => ({ id: `00000000-0000-4000-8000-0000000001${n}`, titolo, corsoId, quando, unita: '', totale: 0, svolto: 0, fatto: false, giorni: {}, ...extra });
     statoDemo = { ok: true, oggi, corsi: [c(1, 'Radiation and Detectors', 'Fisica moderna'), c(2, 'Statistical Physics I', 'Fisica moderna', { dataEsame: piuGiorni(oggi, 19), tipoData: 'Esame' }), c(3, 'Computational Astrophysics', 'Astrofisica e cosmologia', { dataEsame: piuGiorni(oggi, 6), tipoData: 'Scadenza di studio' }),
         c(4, 'Applied Statistics', 'Matematica', { stato: 'Fatto', voto: 28 }), c(5, '[T] Analisi 1', 'Matematica', { anno: 'Triennale', stato: 'Fatto' })],
-      task: [t(1, 'Consegnare esercizi', '00000000-0000-4000-8000-000000000001', piuGiorni(oggi, -1)), t(2, 'Transizioni di fase', '00000000-0000-4000-8000-000000000002', piuGiorni(oggi, 19), { unita: 'Pagine', totale: 210, svolto: 150 }), t(3, 'Ripasso Feynman', '00000000-0000-4000-8000-000000000001', piuGiorni(oggi, 3)),
+      task: [t(1, 'Consegnare esercizi', '00000000-0000-4000-8000-000000000001', piuGiorni(oggi, -1), { nota: 'Portare anche la relazione stampata, il prof vuole la copia cartacea firmata. Controllare i numeri del terzo esercizio prima di consegnare e chiedere conferma della data di ricevimento.' }), t(2, 'Transizioni di fase', '00000000-0000-4000-8000-000000000002', piuGiorni(oggi, 19), { unita: 'Pagine', totale: 210, svolto: 150 }), t(3, 'Ripasso Feynman', '00000000-0000-4000-8000-000000000001', piuGiorni(oggi, 3)),
         t(4, 'Studio dei capitoli', '00000000-0000-4000-8000-000000000001', piuGiorni(oggi, 4), { unita: 'Capitoli', totale: 7, svolto: 1.5 }),
         t(5, 'Mandare la mail', '00000000-0000-4000-8000-000000000001', piuGiorni(oggi, -2), { fatto: true, modificata: new Date(Date.now() - 2 * 86400000).toISOString() }),
         t(6, 'Vecchia consegna', '00000000-0000-4000-8000-000000000001', piuGiorni(oggi, -12), { fatto: true, modificata: new Date(Date.now() - 10 * 86400000).toISOString() })],
-      promemoria: [{ id: '00000000-0000-4000-8000-000000000201', titolo: 'Prenotare l\'aula studio', quando: `${oggi}T18:00:00+01:00`, fatto: false }], sessioni: [] };
+      promemoria: [{ id: '00000000-0000-4000-8000-000000000201', titolo: 'Prenotare l\'aula studio', quando: `${oggi}T18:00:00+01:00`, fatto: false }], sessioni: [],
+      esami: [{ id: '00000000-0000-4000-8000-000000000301', titolo: 'Esame: Statistical Physics I', quando: piuGiorni(oggi, 4), tipo: 'Esame' }] };
   }
   if (azione === 'stato') return JSON.parse(JSON.stringify(statoDemo));
   if (azione === 'grafici') return { ok: true, aggiornati: 'demo', immagini: [], stato: { minuti_fino_a_ieri: 6600, serie_fino_a_ieri: 12, record: 31, ore_categoria: {} } };
@@ -118,7 +119,23 @@ function h(tag, attrs = {}, ...figli) {
   return e;
 }
 const CERCHIO = '<svg viewBox="0 0 20 20"><path d="M4 10.5 8.5 15 16 6"/></svg>';
+// Icone a tratto (i simboli stanno in index.html): pennino = modifica, cestino = elimina, foglietto = c'è una nota, più = aggiungi.
+const icona_ = (id) => `<svg class="i" aria-hidden="true"><use href="#${id}"/></svg>`;
+const PENNA = icona_('penna'), CESTINO = icona_('cestino'), NOTA = icona_('nota'), PIU = icona_('piu'), CALENDARIO = icona_('calendario');
 const icona = (html) => { const s = document.createElement('span'); s.innerHTML = html; return s.firstChild; };
+// Una finestra aperta senza dare il fuoco a nessun campo: la tastiera del telefono non deve comparire da sola.
+function apriFinestra(d) {
+  d.setAttribute('tabindex', '-1');
+  d.setAttribute('autofocus', '');
+  if (!d.isConnected) document.body.append(d);
+  d.showModal();
+  d.focus({ preventScroll: true }); // il fuoco va alla finestra, non al primo campo
+}
+// La nota è un campo che cresce con il testo fino a un tetto, poi scorre: la finestra non si rompe con note lunghe.
+function adattaNota(t) {
+  t.style.height = 'auto';
+  t.style.height = Math.min(t.scrollHeight + 2, Math.round(innerHeight * 0.38)) + 'px';
+}
 const ore = (minuti) => { const m = Math.round(minuti); return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m} min`; };
 const num = (x) => String(x).replace('.', ','); // 2.5 -> «2,5»
 const orario = (iso) => new Date(iso).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });

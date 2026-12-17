@@ -214,6 +214,49 @@
   @media (prefers-reduced-motion: no-preference) { .xp i.p:last-of-type { animation: acceso 2.4s ease-out 1; } }
   @keyframes acceso { 0% { filter: brightness(2.2); } 100% { filter: none; } }
 
+  /* icone a tratto: pennino, cestino, foglietto della nota, più, calendario */
+  svg.i { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .nota-ic { display: inline-flex; align-items: center; color: var(--tenue); }
+  .nota-ic svg.i { width: 15px; height: 15px; }
+  .voce small .nota-ic { margin-left: 2px; }
+  .quando { display: flex; align-items: center; gap: 6px; flex: none; }
+  .lista li.esame .tondo { border: 0; }
+  button.cestino { flex: 0 0 52px; display: grid; place-items: center; padding: 0; color: var(--rosso); border-color: var(--rosso); }
+  button.cestino.largo { width: 100%; margin-top: 14px; }
+  .icona-btn { display: grid; place-items: center; width: 44px; padding: 0 !important; }
+  /* finestre: la nota lunga cresce fino a un tetto e poi scorre, la finestra resta nello schermo */
+  dialog { max-height: 90dvh; overflow-y: auto; overflow-wrap: anywhere; }
+  dialog:focus { outline: none; }
+  dialog textarea { font: inherit; color: inherit; background: var(--sfondo); border: 1px solid var(--bordo); border-radius: 10px; padding: 10px; width: 100%; min-height: 44px; resize: none; overflow-y: auto; line-height: 1.35; margin-top: 4px; }
+  /* data e ora affiancate: stessa altezza, testo a sinistra (i campi nativi del telefono non sono allineati) */
+  .data-ora { align-items: stretch; }
+  .data-ora input { flex: 1 1 0; min-width: 0; height: 44px; appearance: none; -webkit-appearance: none; text-align: left; line-height: 1.2; }
+  .data-ora input[type="date"] { flex: 3 1 0; } .data-ora input[type="time"] { flex: 2 1 0; }
+  input::-webkit-date-and-time-value { text-align: left; }
+  /* corsi: spunta di completamento, nuovo task, tendina della data */
+  .testa-corso { display: flex; align-items: center; gap: 8px; }
+  .testa-corso h2 { flex: 1; min-width: 0; }
+  .tondo.spunta-corso { width: 40px; height: 40px; border: 2px solid var(--corsi); }
+  .tondo.spunta-corso.fatta { background: var(--rosso); border-color: var(--rosso); }
+  .tondo.fatta svg { opacity: 1; }
+  .nuovo-task .scelta { align-items: stretch; }
+  button.piu { flex: none !important; display: grid; place-items: center; width: 48px; padding: 0; color: var(--su); background: var(--corsi); border-color: var(--corsi); }
+  button.piu svg.i { width: 24px; height: 24px; stroke-width: 2.6; }
+  .quando-btn { display: flex; align-items: center; gap: 6px; min-height: 40px; margin-top: 6px; padding: 6px 12px; font-size: 14px; color: var(--tenue); }
+  .quando-btn[aria-expanded="true"] { color: var(--testo); border-color: var(--corsi); }
+  .tendina { margin-top: 12px; border: 1px solid var(--bordo); border-radius: 12px; }
+  .tendina summary { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 12px; font-weight: 600; cursor: pointer; list-style: none; }
+  .tendina summary::-webkit-details-marker { display: none; }
+  .tendina summary::after { content: "▾"; margin-left: auto; color: var(--tenue); }
+  .tendina[open] summary::after { content: "▴"; }
+  .tendina[open] { border: 2px solid var(--corsi); background: color-mix(in srgb, var(--corsi) 10%, var(--sfondo)); }
+  .tendina-corpo { padding: 0 10px 10px; }
+  /* timer: un blocco solo, come «Aggiungi una sessione» */
+  .blocco-timer { margin-top: 12px; padding: 10px; border: 2px solid var(--timer); border-radius: 12px; background: color-mix(in srgb, var(--timer) 5%, var(--sfondo)); }
+  .blocco-timer #t-fuori .enorme, .blocco-timer .enorme { margin-top: 12px; }
+  .registri li .voce { flex: 1; min-width: 0; }
+  .registri .minuti { flex: none; min-width: 96px; text-align: right; font-size: 25px; line-height: 1; color: var(--timer); white-space: nowrap; }
+
   .nascosto, [hidden] { display: none !important; }
   .errore { color: var(--rosso); margin: 8px 0 0; overflow-wrap: anywhere; }
   .vuoto { color: var(--tenue); margin: 16px 2px; }
@@ -233,6 +276,11 @@
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="penna" viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16zM13.5 6.5l4 4"/></symbol>
+  <symbol id="cestino" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></symbol>
+  <symbol id="nota" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7"/></symbol>
+  <symbol id="piu" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="calendario" viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/></symbol>
   <symbol id="fiamma" viewBox="-6 -9 12 18"><path d="M0-8 3-3.5 5.2 1 3.6 6.5 0 8.5-4 6.5-5.2 1-2.4-2.2-2-5Z" fill="#ff9f43"/><path d="M0-1 2 2 1.4 5.5 0 6.5-1.8 5-2 2Z" fill="#ffe08a"/></symbol>
   <symbol id="esa" viewBox="0 0 74 82"><path d="M37 2 70 21V61L37 80 4 61V21Z" fill="#f0b63a"/><path d="M37 11 62 25.5V56.5L37 71 12 56.5V25.5Z" fill="#1f1d18"/></symbol>
 </svg>
@@ -255,7 +303,7 @@
   <nav id="nav" aria-label="Sezioni"></nav>
 </div>
 
-<dialog id="impostazioni">
+<dialog id="impostazioni" tabindex="-1" autofocus>
   <form method="dialog">
     <label>Indirizzo dello script <input id="url" type="url" required placeholder="https://script.google.com/macros/s/.../exec"></label>
     <label>Chiave segreta <input id="chiave" type="password" required autocomplete="off"></label>

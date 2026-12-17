@@ -2,6 +2,8 @@
 let timer = carica('timer', null); // { corso, modalita, inizio, pause }: conta anche con l'app chiusa, perché si calcola dagli istanti
 let modalitaScelta = carica('modalita', '25+5');
 let modificaAperta = '';
+// Qui i tempi sono sempre in minuti (121 min, 24 min): si leggono in colonna.
+const minuti = (m) => `${Math.round(m)} min`;
 const daInput = (v) => quandoDa(v.slice(0, 10), v.slice(11, 16));
 const perInput = (iso) => { const d = new Date(iso); return `${giornoLocale(d)}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const mmss = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); const h = Math.floor(s / 3600); const m = Math.floor((s % 3600) / 60); return (h ? `${h}:${String(m).padStart(2, '0')}` : String(m).padStart(2, '0')) + ':' + String(s % 60).padStart(2, '0'); };
@@ -25,16 +27,6 @@ function concludi(adesso = Date.now()) {
   timer = null;
   salvaTimer();
   disegnaTimer();
-}
-
-// Toglie l'ultima sessione salvata: se non è ancora partita basta toglierla dalla coda, altrimenti si elimina da Notion.
-function annullaUltimoInvio() {
-  const inCoda = [...coda.voci].reverse().find((o) => o.azione === 'sessioneCrea');
-  if (inCoda) { coda.voci = coda.voci.filter((o) => o !== inCoda); coda.storico = coda.storico.filter((o) => o !== inCoda); salvaCoda(); return disegnaTimer(); }
-  const s = vista();
-  const ultima = s && s.sessioni.filter((x) => x.origine === 'Timer').sort((a, b) => (a.inizio < b.inizio ? 1 : -1))[0];
-  if (!ultima) return mostraErrore('Non c\'è nessuna sessione del timer da annullare oggi.');
-  if (confirm(`Elimino l'ultima sessione salvata (${orario(ultima.inizio)}, ${ultima.corso})?`)) accoda('sessioneElimina', { id: ultima.id }, `Eliminata la sessione delle ${orario(ultima.inizio)}`);
 }
 
 function aggiornaCifre() {
@@ -94,7 +86,8 @@ function iniziaTimer() {
       } }, 'Aggiungi la sessione')));
 
   radice.append(
-    h('div', { class: 'timer-corso' }, h('select', { id: 't-sel', 'aria-label': 'Corso che stai studiando' }), modi),
+    h('div', { class: 'blocco-timer' },
+    h('select', { id: 't-sel', 'aria-label': 'Corso che stai studiando' }), modi,
     h('div', { id: 't-fuori' }, h('button', { class: 'enorme', id: 't-avvia', type: 'button', onclick: () => {
       if (!$('t-sel').value) return mostraErrore('Scegli il corso che stai studiando.');
       mostraErrore('');
@@ -110,8 +103,7 @@ function iniziaTimer() {
         if (ultima && ultima.a === null) ultima.a = Date.now(); else timer.pause.push({ da: Date.now(), a: null });
         salvaTimer(); aggiornaCifre();
       } }, 'Pausa'),
-      h('div', { class: 'scelta' }, h('button', { type: 'button', style: 'min-height:48px;font-weight:600;flex:2', onclick: () => concludi() }, 'Concludi e salva'))),
-    h('div', { class: 'scelta' }, h('button', { type: 'button', class: 'piccolo', onclick: annullaUltimoInvio }, 'Annulla ultimo invio')),
+      h('div', { class: 'scelta' }, h('button', { type: 'button', style: 'min-height:48px;font-weight:600;flex:2', onclick: () => concludi() }, 'Concludi e salva')))),
     aggiungi,
     h('h2', {}, 'Minuti registrati'),
     h('div', { id: 't-registrati' }));
@@ -135,10 +127,10 @@ function rigaSessione(x, oggi) {
             accoda('sessioneModifica', { id: x.id, inizio: daInput(ini.value), fine: daInput(fin.value) }, `Modificata la sessione delle ${orario(daInput(ini.value))}`);
             modificaAperta = ''; disegnaTimer();
           } }, 'Salva'),
-          h('button', { type: 'button', style: 'color:var(--rosso);border-color:var(--rosso)', onclick: () => { accoda('sessioneElimina', { id: x.id }, `Eliminata la sessione delle ${orario(x.inizio)}`); modificaAperta = ''; disegnaTimer(); } }, 'Elimina')))
-      : [h('div', { class: 'voce' }, h('span', { class: 't' }, x.fine ? `Dalle ${orario(x.inizio)} alle ${orario(x.fine)}` : 'Solo il giorno'),
-        h('small', {}, h('span', { class: 'px' }, ore(minutiNelGiorno(x, oggi))), h('span', {}, x.corso))),
-      x.fine ? h('button', { type: 'button', class: 'mod', onclick: () => { modificaAperta = x.id; disegnaTimer(); } }, 'Modifica') : null]);
+          h('button', { type: 'button', class: 'cestino', 'aria-label': 'Elimina la sessione', onclick: () => { accoda('sessioneElimina', { id: x.id }, `Eliminata la sessione delle ${orario(x.inizio)}`); modificaAperta = ''; disegnaTimer(); } }, icona(CESTINO))))
+      : [h('div', { class: 'voce' }, h('span', { class: 't' }, x.fine ? `Dalle ${orario(x.inizio)} alle ${orario(x.fine)}` : 'Solo il giorno'), h('small', {}, x.corso)),
+      h('span', { class: 'minuti px' }, minuti(minutiNelGiorno(x, oggi))),
+      x.fine ? h('button', { type: 'button', class: 'mod icona-btn', 'aria-label': 'Modifica la sessione', onclick: () => { modificaAperta = x.id; disegnaTimer(); } }, icona(PENNA)) : null]);
 }
 
 function disegnaTimer() {
@@ -156,7 +148,7 @@ function disegnaTimer() {
     const lista = s.sessioni.filter((x) => minutiNelGiorno(x, g) > 0 || giornoDi(x.inizio) === g).sort((a, b) => (a.inizio < b.inizio ? 1 : -1));
     if (!lista.length && !sempre) return null;
     const tot = lista.reduce((n, x) => n + minutiNelGiorno(x, g), 0);
-    return [h('p', { class: 'giorno' }, h('b', {}, nome), h('span', {}, ore(tot))),
+    return [h('p', { class: 'giorno' }, h('b', {}, nome), h('span', {}, minuti(tot))),
       lista.length ? h('ul', { class: 'lista registri' }, lista.map((x) => rigaSessione(x, g))) : h('p', { class: 'vuoto' }, 'Nessuna sessione registrata oggi.')];
   };
   const nomeGiorno = (g) => new Date(g + 'T12:00:00').toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'short' });

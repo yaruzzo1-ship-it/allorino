@@ -22,7 +22,7 @@ function vociDaFare() {
   const recenti = coda.voci.filter(spuntaRecente);
   const corso = (id) => s.corsi.find((c) => c.id === id);
   const voci = s.task.filter((t) => !t.fatto && t.quando && corso(t.corsoId)).map((t) => ({
-    id: t.id, tipo: 'task', titolo: t.titolo, quando: t.quando, corso: corso(t.corsoId), task: t,
+    id: t.id, tipo: 'task', titolo: t.titolo, quando: t.quando, corso: corso(t.corsoId), task: t, nota: t.nota || '',
     fatta: recenti.find((o) => o.azione === 'taskSpunta' && o.corpo.id === t.id)?.id }));
   const quote = carica('quote', {}); // il segnalibro del mattino di ogni piano
   s.task.filter((t) => !t.fatto && t.unita && t.totale > 0 && corso(t.corsoId)).forEach((t) => {
@@ -33,6 +33,11 @@ function vociDaFare() {
       fatta: recenti.find((o) => o.azione === 'segnalibro' && o.corpo.id === t.id && o.corpo.svolto >= q.a)?.id });
   });
   salva('quote', quote);
+  // Esami e scadenze di studio (eventi di Notion): niente spunta, il corso si riconosce dal nome dopo «Esame: ».
+  (s.esami || []).forEach((e) => {
+    const k = s.corsi.find((c) => e.titolo.endsWith(`: ${c.nome}`));
+    if (e.quando && giorniTra(s.oggi, giornoDi(e.quando)) >= 0 && !(k && (k.stato === 'Fatto' || k.anno === 'Triennale'))) voci.push({ id: e.id, tipo: 'esame', titolo: e.titolo, quando: e.quando, corso: k || null, etichetta: e.tipo });
+  });
   return voci;
 }
 
@@ -47,35 +52,46 @@ function riga(v, gruppo, oggi) {
     if (v.tipo === 'task') accoda('taskSpunta', { id: v.id, fatto: true }, `Spuntato: ${v.titolo}`);
     else accoda('segnalibro', { id: v.task.id, svolto: v.quota.a }, `Segnalibro: ${v.task.titolo}`);
   };
-  const modifica = () => (v.tipo === 'quota' ? apriSegnalibro(v.task) : apriModifica({ id: v.id, azione: v.tipo === 'task' ? 'taskModifica' : null, titolo: v.titolo, quando: v.quando, elimina: false }));
+  const modifica = () => (v.tipo === 'quota' ? apriSegnalibro(v.task) : apriModifica({ id: v.id, azione: v.tipo === 'task' ? 'taskModifica' : null, titolo: v.titolo, quando: v.quando, nota: v.nota, elimina: false }));
+  const pill = h('span', { class: `sc ${GRUPPI.find((x) => x[0] === gruppo)[2]}` }, pillola(v, oggi));
+  if (v.tipo === 'esame') { // evento: senza spunta, non si modifica da qui
+    return h('li', { class: 'esame' }, h('span', { class: 'tondo' }),
+      h('span', { class: 'voce' }, h('span', { class: 't' }, v.titolo),
+        h('small', {}, h('i', { class: 'area', style: `background:${colorePer(v.corso)}` }), v.etichetta === 'Esame' ? 'Esame' : 'Scadenza di studio')), pill);
+  }
   return h('li', { class: v.fatta ? 'fatta' : '' },
     h('button', { class: 'tondo', type: 'button', 'aria-label': v.fatta ? 'Togli la spunta' : 'Segna fatto', 'aria-pressed': !!v.fatta, onclick: spunta }, icona(CERCHIO)),
     h('button', { class: 'voce', type: 'button', onclick: modifica },
       h('span', { class: 't' }, v.titolo),
       h('small', {}, h('i', { class: 'area', style: `background:${colorePer(v.corso)}` }), v.corso.nome)),
-    h('span', { class: `sc ${GRUPPI.find((x) => x[0] === gruppo)[2]}` }, pillola(v, oggi)));
+    h('span', { class: 'quando' }, v.nota ? h('span', { class: 'nota-ic', role: 'img', 'aria-label': 'Ha una nota' }, icona(NOTA)) : null, pill));
 }
 
 // Finestra per cambiare titolo, data e ora (e, dai Corsi, eliminare il task).
-function apriModifica({ id, azione, titolo, quando, elimina }) {
+function apriModifica({ id, azione, titolo, quando, nota = '', elimina }) {
   const d = h('dialog', { id: 'modifica' });
+  const n = h('textarea', { 'aria-label': 'Nota', maxlength: 500, rows: 2, placeholder: 'Nota (facoltativa)' });
+  n.value = nota;
+  n.addEventListener('input', () => adattaNota(n));
   const t = h('input', { value: titolo, 'aria-label': 'Titolo', maxlength: 200 });
   const g = h('input', { type: 'date', value: quando ? giornoDi(quando) : '', 'aria-label': 'Data' });
   const o = h('input', { type: 'time', value: quando && quando.length > 10 ? orario(quando) : '', 'aria-label': 'Ora' });
   const chiudi = () => { d.close(); d.remove(); };
   d.append(h('form', { onsubmit: (e) => e.preventDefault() },
-    h('label', {}, 'Titolo', t), h('div', { class: 'scelta' }, g, o),
+    h('label', {}, 'Titolo', t), h('div', { class: 'scelta data-ora' }, g, o),
+    azione ? h('label', {}, 'Nota', n) : null,
     azione ? null : h('p', { class: 'tenue' }, 'Per cambiare un promemoria usa Nodino.'),
     h('div', { class: 'scelta' },
       azione ? h('button', { type: 'button', class: 'grande', style: 'margin:0;min-height:44px', onclick: () => {
         if (!t.value.trim()) return;
-        accoda(azione, { id, titolo: t.value.trim(), quando: quandoDa(g.value, o.value) }, `Modificato: ${t.value.trim()}`);
+        const nuova = n.value.replace(/[\r\n]+/g, ' ').trim();
+        accoda(azione, { id, titolo: t.value.trim(), quando: quandoDa(g.value, o.value), ...(nuova !== nota.trim() && { nota: nuova }) }, `Modificato: ${t.value.trim()}`);
         chiudi();
       } }, 'Salva') : null,
-      elimina ? h('button', { type: 'button', style: 'color:var(--rosso);border-color:var(--rosso)', onclick: () => { accoda('taskElimina', { id }, `Eliminato: ${titolo}`); chiudi(); } }, 'Elimina il task') : null,
+      elimina ? h('button', { type: 'button', class: 'cestino', 'aria-label': 'Elimina il task', onclick: () => { accoda('taskElimina', { id }, `Eliminato: ${titolo}`); chiudi(); } }, icona(CESTINO)) : null,
       h('button', { type: 'button', onclick: chiudi }, 'Chiudi'))));
-  document.body.append(d);
-  d.showModal();
+  apriFinestra(d);
+  adattaNota(n);
 }
 
 function apriSegnalibro(task) {
@@ -85,8 +101,7 @@ function apriSegnalibro(task) {
   d.append(h('form', { onsubmit: (e) => e.preventDefault() }, h('label', {}, `${task.titolo}: a che punto sei (di ${num(task.totale)})`, n),
     h('div', { class: 'scelta' }, h('button', { type: 'button', class: 'grande', style: 'margin:0;min-height:44px', onclick: () => { accoda('segnalibro', { id: task.id, svolto: Number(n.value) }, `Segnalibro: ${task.titolo}`); chiudi(); } }, 'Salva'),
       h('button', { type: 'button', onclick: chiudi }, 'Chiudi'))));
-  document.body.append(d);
-  d.showModal();
+  apriFinestra(d);
 }
 
 // «Ultime modifiche» in fondo alla pagina, con un solo «Annulla ultimo».
@@ -184,8 +199,8 @@ function iniziaOggi() {
     } }, 'Crea il piano'));
 
   const tipo = h('div', { class: 'scelta', role: 'group', 'aria-label': 'Cosa aggiungi', style: 'margin-top:12px' },
-    h('button', { type: 'button', 'aria-pressed': true, onclick: (e) => cambia(false, e.currentTarget) }, 'Task'),
-    h('button', { type: 'button', 'aria-pressed': false, onclick: (e) => cambia(true, e.currentTarget) }, 'Piano di studio'));
+    h('button', { type: 'button', 'aria-pressed': false, onclick: (e) => cambia(true, e.currentTarget) }, 'Piano di studio'),
+    h('button', { type: 'button', 'aria-pressed': true, onclick: (e) => cambia(false, e.currentTarget) }, 'Task'));
   const cambia = (piano, bottone) => {
     fo.piano = piano;
     tipo.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b === bottone));

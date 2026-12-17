@@ -105,7 +105,7 @@ function disegnaPiano(s) {
     fatto, ...blocchi,
     giorni.length > visibili.length ? h('button', { class: 'piega', type: 'button', onclick: () => { pianoEsteso = true; disegnaCorsi(); } }, `Mostra gli altri ${giorni.length - visibili.length} giorni, fino a ${singolare(unita)} ${num(ultimo)}`) : null,
     pianoEsteso && giorni.length > 8 ? h('button', { class: 'piega', type: 'button', onclick: () => { pianoEsteso = false; disegnaCorsi(); } }, 'Mostra meno') : null,
-    h('button', { type: 'button', style: 'width:100%;margin-top:14px;color:var(--rosso);border-color:var(--rosso)', onclick: () => { accoda('taskElimina', { id: t.id }, `Eliminato il piano: ${t.titolo}`); chiudiPiano(); } }, 'Elimina il piano'),
+    h('button', { type: 'button', class: 'cestino largo', 'aria-label': 'Elimina il piano', onclick: () => { accoda('taskElimina', { id: t.id }, `Eliminato il piano: ${t.titolo}`); chiudiPiano(); } }, icona(CESTINO)),
     ultime);
   disegnaUltime(ultime);
 }

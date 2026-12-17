@@ -26,6 +26,7 @@ function disegnaGrafici() {
       h('div', { class: 'attr' }, attr)),
     grafici && grafici.immagini.length
       ? h('div', {}, grafici.immagini.map((src, i) => h('img', { class: 'grafico', src, alt: `Grafico ${i + 1}`, tabindex: 0, onclick: () => ingrandisci(src) })),
-        h('p', { class: 'tenue', style: 'margin:8px 2px' }, `Aggiornati il ${grafici.aggiornati}`))
+        h('p', { class: 'tenue', style: 'margin:8px 2px' }, `Aggiornati il ${grafici.aggiornati}`),
+        h('p', { class: 'nota-g' }, 'La linea tratto-puntata indica che da quel giorno sono tornato a stare attento al timer di studio.'))
       : h('p', { class: 'vuoto' }, grafici && grafici.stato ? 'Non ci sono ancora grafici.' : 'I grafici arrivano dopo il primo aggiornamento.'));
 }
