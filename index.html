@@ -99,6 +99,10 @@
   .cam { font-size: 12px; color: var(--tenue); } .cam input { margin-top: 3px; }
   .quota { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--accento) 12%, var(--sfondo)); border: 1px solid color-mix(in srgb, var(--accento) 40%, var(--sfondo)); }
   .quota b { display: block; font-size: 15px; } .quota span { font-size: 13px; color: var(--tenue); }
+  .quota .sessioni { margin-top: 8px; } .quota .sessioni i { height: 12px; }
+  .quota .oggi-q { display: block; margin-top: 8px; font-weight: 700; font-size: 14px; color: var(--testo); }
+  .quota .sessioni-n { display: block; margin-top: 4px; }
+  .scelta button.minore { flex: .8; font-size: 12px; }
   button.mod { min-height: 40px; padding: 6px 12px; font-size: 14px; flex: none; }
   .testa-sez { display: flex; align-items: center; justify-content: space-between; margin-top: 16px; }
   .testa-sez h2 { margin: 0; }
@@ -154,7 +158,10 @@
   .conto { margin-top: 8px; padding: 7px 10px; border-radius: 8px; background: color-mix(in srgb, var(--rosso) 9%, var(--sfondo)); font-size: 14px; font-weight: 600; display: flex; justify-content: space-between; gap: 8px; }
   .conto.vera { background: color-mix(in srgb, var(--rosso) 12%, var(--sfondo)); }
   .conto.scad { background: color-mix(in srgb, var(--astro) 14%, var(--sfondo)); }
-  .conto span:last-child { font-weight: 400; color: var(--tenue); }
+  .conto { align-items: center; }
+  .conto span:nth-child(2) { font-weight: 400; color: var(--tenue); margin-left: auto; }
+  .cestino-pic { flex: none; display: grid; place-items: center; width: 34px; height: 34px; min-height: 0; padding: 0; color: var(--rosso); border-color: color-mix(in srgb, var(--rosso) 55%, var(--bordo)); }
+  .cestino-pic svg.i { width: 17px; height: 17px; }
   .data-form { margin-top: 8px; padding: 8px; border: 2px solid var(--corsi); border-radius: 12px; background: color-mix(in srgb, var(--corsi) 6%, var(--sfondo)); }
   .corso .fissa { width: 100%; margin-top: 8px; min-height: 44px; font-size: 14px; font-weight: 600; }
 
@@ -240,8 +247,11 @@
   .tondo.spunta-corso { width: 40px; height: 40px; border: 2px solid var(--corsi); }
   .tondo.spunta-corso.fatta { background: var(--rosso); border-color: var(--rosso); }
   .tondo.fatta svg { opacity: 1; }
-  .nuovo-task .scelta { align-items: stretch; }
-  button.piu { flex: none !important; display: grid; place-items: center; width: 48px; padding: 0; color: var(--su); background: var(--corsi); border-color: var(--corsi); }
+  .nuovo-task { display: grid; grid-template-columns: 1fr 52px; gap: 8px; margin-top: 8px; }
+  .nuovo-task > input { grid-column: 1; }
+  .nuovo-task .data-ora { grid-column: 1; display: flex; gap: 6px; }
+  .nuovo-task button.piu { grid-column: 2; grid-row: 1 / span 2; width: auto; min-height: 0; height: auto; }
+  button.piu { flex: none !important; display: grid; place-items: center; width: 52px; padding: 0; color: var(--su); background: var(--corsi); border-color: var(--corsi); }
   button.piu svg.i { width: 24px; height: 24px; stroke-width: 2.6; }
   .quando-btn { display: flex; align-items: center; gap: 6px; min-height: 40px; margin-top: 6px; padding: 6px 12px; font-size: 14px; color: var(--tenue); }
   .quando-btn[aria-expanded="true"] { color: var(--testo); border-color: var(--corsi); }

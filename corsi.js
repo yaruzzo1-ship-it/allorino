@@ -7,13 +7,17 @@ let dataAperta = ''; // id del corso con la tendina «Esame / Scadenza di studio
 const bozzaTask = {}; // corso → { titolo, data, ora, aperta }: il «Nuovo task» che stai scrivendo
 let votoAperto = ''; // id del corso di cui stai scegliendo il voto
 
-function contoGiorni(c, oggi) {
+function contoGiorni(c, s) {
   if (!c.dataEsame) return null;
-  const d = giorniTra(oggi, c.dataEsame);
+  const d = giorniTra(s.oggi, c.dataEsame);
   const quanto = d < 0 ? 'passato' : d === 0 ? 'oggi' : d === 1 ? 'domani' : `tra ${d} giorni`;
   const nome = c.tipoData === 'Scadenza di studio' ? 'Scadenza di studio' : 'Esame';
   return h('div', { class: `conto ${c.tipoData === 'Scadenza di studio' ? 'scad' : 'vera'}` },
-    h('span', {}, `${nome} ${quanto}`), h('span', {}, new Date(c.dataEsame + 'T12:00:00').toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short' })));
+    h('span', {}, `${nome} ${quanto}`), h('span', {}, new Date(c.dataEsame + 'T12:00:00').toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short' })),
+    h('button', { type: 'button', class: 'cestino-pic', 'aria-label': `Elimina la data: ${nome.toLowerCase()}`, onclick: () => {
+      const evento = (s.esami || []).find((e) => e.titolo.endsWith(`: ${c.nome}`) && giornoDi(e.quando) === c.dataEsame);
+      accoda('esameElimina', { id: evento && evento.id, corsoId: c.id }, `Eliminata la data: ${nome.toLowerCase()}, ${c.nome}`);
+    } }, icona(CESTINO)));
 }
 
 // Un blocchetto per ogni task: parte vuota e si colora con le fatte da meno di una settimana (poi passano nel menu «Task fatte» e non contano più).
@@ -46,26 +50,21 @@ function rigaTask(t, oggi) {
 // Le task di un corso per scadenza: quelle senza data in fondo.
 const perScadenza = (x, y) => (x.quando && y.quando ? (x.quando < y.quando ? -1 : x.quando > y.quando ? 1 : 0) : x.quando ? -1 : y.quando ? 1 : 0);
 
-// «Nuovo task»: titolo, data e ora (facoltative) e il tasto +. La bozza resta qui perché la schermata si ridisegna a ogni modifica.
+// «Nuovo task»: titolo e, sotto, data e ora (facoltative); il tasto + è alto quanto tutti e due. La bozza resta qui perché la schermata si ridisegna a ogni modifica.
 function formNuovoTask(c) {
-  const b = bozzaTask[c.id] ||= { titolo: '', data: '', ora: '', aperta: false };
+  const b = bozzaTask[c.id] ||= { titolo: '', data: '', ora: '' };
   const nuovo = h('input', { placeholder: 'Nuovo task', maxlength: 200, 'aria-label': 'Nuovo task', value: b.titolo });
   nuovo.addEventListener('input', () => { b.titolo = nuovo.value; });
   const data = h('input', { type: 'date', 'aria-label': 'Scadenza', value: b.data });
   const ora = h('input', { type: 'time', 'aria-label': 'Ora', value: b.ora });
-  data.addEventListener('input', () => { b.data = data.value; ridisegnaEtichetta(); });
-  ora.addEventListener('input', () => { b.ora = ora.value; ridisegnaEtichetta(); });
-  const quando = h('button', { type: 'button', class: 'quando-btn', 'aria-expanded': b.aperta, 'aria-label': 'Data e ora della scadenza', onclick: () => { b.aperta = !b.aperta; riga.hidden = !b.aperta; quando.setAttribute('aria-expanded', b.aperta); } });
-  const ridisegnaEtichetta = () => quando.replaceChildren(icona(CALENDARIO), b.data ? `${giornoCorto(b.data)}${b.ora ? ', ' + b.ora : ''}` : 'Data e ora');
-  const riga = h('div', { class: 'scelta data-ora', hidden: !b.aperta }, data, ora);
-  ridisegnaEtichetta();
-  return h('div', { class: 'nuovo-task' },
-    h('div', { class: 'scelta' }, nuovo, h('button', { type: 'button', class: 'piu', 'aria-label': 'Aggiungi il task', onclick: () => {
+  data.addEventListener('input', () => { b.data = data.value; });
+  ora.addEventListener('input', () => { b.ora = ora.value; });
+  return h('div', { class: 'nuovo-task' }, nuovo, h('div', { class: 'data-ora' }, data, ora),
+    h('button', { type: 'button', class: 'piu', 'aria-label': 'Aggiungi il task', onclick: () => {
       if (!nuovo.value.trim()) return;
       accoda('taskCrea', { id: nuovoId(), titolo: nuovo.value.trim(), corsoId: c.id, quando: quandoDa(b.data, b.ora) }, `Aggiunto: ${nuovo.value.trim()}`);
-      bozzaTask[c.id] = { titolo: '', data: '', ora: '', aperta: false };
-    } }, icona(PIU))),
-    quando, riga);
+      bozzaTask[c.id] = { titolo: '', data: '', ora: '' };
+    } }, icona(PIU)));
 }
 
 // Esame o scadenza di studio: una tendina, colorata quando è aperta.
@@ -149,7 +148,7 @@ function cartaCorso(c, s) {
         h('i', { class: 'area', style: `background:${colorePer(c)}` }), c.nome, votoDi(c) ? h('span', { class: 'voto' }, votoDi(c)) : null)),
     h('div', { class: 'riga' }, c.drive ? h('a', { href: c.drive, target: '_blank', rel: 'noopener' }, 'Cartella Drive') : h('span', {}),
       h('span', { class: 'tenue' }, [daFare ? `${daFare} da fare` : 'Niente da fare', fatteN ? `, ${fatteN} fatte` : ''].join(''))),
-    blocchetti(c, daFare, fatteN), contoGiorni(c, s.oggi), aperto ? dettaglio(c, s) : null);
+    blocchetti(c, daFare, fatteN), contoGiorni(c, s), aperto ? dettaglio(c, s) : null);
 }
 
 function disegnaRiordino(s) {

@@ -1,5 +1,5 @@
 // Cambia il numero a ogni modifica dell'app, altrimenti il telefono tiene la versione vecchia.
-const CACHE = 'allorino-v16';
+const CACHE = 'allorino-v17';
 const FILE = ['./', 'index.html', 'logic.js', 'api.js', 'oggi.js', 'corsi.js', 'piano.js', 'timer.js', 'grafici.js', 'app.js', 'manifest.webmanifest',
   'icon-192.png', 'icon-512.png', 'fonts/pixelify-sans-latin.woff2', 'fonts/pixelify-sans-latin-ext.woff2', 'fonts/vt323-latin.woff2'];
 

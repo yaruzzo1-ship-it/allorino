@@ -244,7 +244,10 @@ function applicaOperazioni(stato, ops) {
       Object.assign(corso || {}, { dataEsame: c.data, tipoData: c.tipo });
       (s.esami ||= []).push({ id: c.id, titolo: `${c.tipo}: ${corso ? corso.nome : ''}`, quando: c.data, tipo: c.tipo });
     }
-    else if (azione === 'corsoStato') Object.assign(s.corsi.find((x) => x.id === c.corsoId) || {}, { stato: c.fatto ? 'Fatto' : 'Studio in corso', ...(c.fatto ? { voto: c.voto || null, lode: !!c.lode } : {}) });
+    else if (azione === 'esameElimina') {
+      if (c.id) s.esami = (s.esami || []).filter((e) => e.id !== c.id);
+      Object.assign(s.corsi.find((x) => x.id === c.corsoId) || {}, c.corsoId ? { dataEsame: '', tipoData: '' } : {});
+    } else if (azione === 'corsoStato') Object.assign(s.corsi.find((x) => x.id === c.corsoId) || {}, { stato: c.fatto ? 'Fatto' : 'Studio in corso', ...(c.fatto ? { voto: c.voto || null, lode: !!c.lode } : {}) });
     else if (azione === 'corsiOrdine') c.ordine.forEach((id, i) => { const k = s.corsi.find((x) => x.id === id); if (k) k.n = i + 1; });
     else if (azione === 'sessioneElimina') s.sessioni = s.sessioni.filter((x) => x.id !== c.id);
     else if (azione === 'sessioneModifica') Object.assign(s.sessioni.find((x) => x.id === c.id) || {}, { inizio: c.inizio, fine: c.fine });

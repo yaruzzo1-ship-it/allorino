@@ -57,7 +57,9 @@ function riga(v, gruppo, oggi) {
   if (v.tipo === 'esame') { // evento: senza spunta, non si modifica da qui
     return h('li', { class: 'esame' }, h('span', { class: 'tondo' }),
       h('span', { class: 'voce' }, h('span', { class: 't' }, v.titolo),
-        h('small', {}, h('i', { class: 'area', style: `background:${colorePer(v.corso)}` }), v.etichetta === 'Esame' ? 'Esame' : 'Scadenza di studio')), pill);
+        h('small', {}, h('i', { class: 'area', style: `background:${colorePer(v.corso)}` }), v.etichetta === 'Esame' ? 'Esame' : 'Scadenza di studio')), pill,
+      h('button', { type: 'button', class: 'cestino-pic', 'aria-label': `Elimina la data: ${v.titolo}`,
+        onclick: () => accoda('esameElimina', { id: v.id, ...(v.corso && v.corso.dataEsame === giornoDi(v.quando) && { corsoId: v.corso.id }) }, `Eliminata la data: ${v.titolo}`) }, icona(CESTINO)));
   }
   return h('li', { class: v.fatta ? 'fatta' : '' },
     h('button', { class: 'tondo', type: 'button', 'aria-label': v.fatta ? 'Togli la spunta' : 'Segna fatto', 'aria-pressed': !!v.fatta, onclick: spunta }, icona(CERCHIO)),
@@ -174,12 +176,19 @@ function iniziaOggi() {
     const passo = passoDi(fo.unita);
     const q = totale > 0 ? quotaOggi({ svolto, totale, scadenza, oggi: vista().oggi, passo }) : null;
     quota.hidden = !q;
-    if (q) quota.replaceChildren(h('b', {}, `Restano ${num(q.restano)} ${fo.unita.toLowerCase()} in ${q.giorni} ${q.giorni === 1 ? 'giorno' : 'giorni'}`),
-      h('span', {}, `Oggi ${num(q.da)}${q.a > q.da ? '-' + num(q.a) : ''}.`));
+    if (q) { // anteprima: l'obiettivo, la quota di oggi e una tacca per sessione (la prima, oggi, è colorata)
+      const sessioni = pianoGiorni({ svolto, totale, scadenza, oggi: vista().oggi, giorni: {}, passo }).length || 1;
+      const entro = scadenza && scadenza > vista().oggi ? `entro il ${giornoLungo(scadenza)}` : 'oggi';
+      quota.replaceChildren(h('b', {}, `Obiettivo: ${num(q.restano)} ${fo.unita.toLowerCase()} ${entro} (${q.giorni} ${q.giorni === 1 ? 'giorno' : 'giorni'})`),
+        h('span', { class: 'oggi-q' }, `Oggi: ${fo.unita.toLowerCase()} ${num(q.da)}${q.a > q.da ? '-' + num(q.a) : ''}`),
+        h('div', { class: 'blocchetti sessioni', style: 'display:flex;--c:var(--accento)', 'aria-hidden': 'true' }, Array.from({ length: Math.min(sessioni, 40) }, (_, i) => h('i', { class: i === 0 ? 'p' : '' }))),
+        h('span', { class: 'sessioni-n' }, `${sessioni} ${sessioni === 1 ? 'sessione' : 'sessioni'}`));
+    }
     return { totale, svolto, scadenza, passo };
   };
   const unita = scelta(UNITA_PIANO.map((u) => [u, u]), () => fo.unita, (u) => { fo.unita = u; calcola(); });
-  const scad = scelta([['esame', 'Alla data dell\'esame'], ['altra', 'Un\'altra data']], () => (pScad.hidden ? 'esame' : 'altra'), (v) => { pScad.hidden = v === 'esame'; calcola(); });
+  const scad = scelta([['esame', 'Alla data d\'esame/scadenza'], ['altra', 'Un\'altra data']], () => (pScad.hidden ? 'esame' : 'altra'), (v) => { pScad.hidden = v === 'esame'; calcola(); });
+  scad.firstElementChild.classList.add('minore'); // «Alla data d'esame/scadenza» leggermente più piccolo di «Un'altra data»
   [pDa, pA, pSei].forEach((c) => c.addEventListener('input', calcola));
   [pCorso, pScad].forEach((c) => c.addEventListener('change', calcola));
   const formPiano = h('div', { id: 'form-piano', hidden: true },
