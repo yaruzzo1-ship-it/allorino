@@ -1,4 +1,5 @@
-// Schermata Corsi: elenco con task spuntabili, data d'esame con il conto dei giorni, ordine scelto da te.
+// Schermata Corsi: elenco con task spuntabili, task fatte da poco, data d'esame con il conto dei giorni, ordine scelto da te.
+const GIORNI_FATTE = 7; // le task fatte restano consultabili per una settimana
 let corsoAperto = '';
 let riordino = null; // elenco degli id mentre «Riordina» è attivo
 let tipoData = 'Esame';
@@ -12,10 +13,12 @@ function contoGiorni(c, oggi) {
     h('span', {}, `${nome} ${quanto}`), h('span', {}, new Date(c.dataEsame + 'T12:00:00').toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short' })));
 }
 
-function blocchetti(c) {
-  const tot = Math.max(c.totali, 1);
-  return h('div', { class: 'blocchetti', style: `--c:${colorePer(c)}` }, Array.from({ length: tot }, (_, i) => h('i', { class: i < c.fatte ? 'p' : '' })));
+// Un blocchetto per ogni task ancora da fare (le fatte stanno nel loro menu e non contano qui).
+function blocchetti(c, daFare) {
+  return h('div', { class: 'blocchetti', style: `--c:${colorePer(c)}` }, Array.from({ length: Math.min(daFare, 14) }, () => h('i', { class: 'p' })));
 }
+
+const fattaDaPoco = (t, oggi) => t.fatto && (!t.modificata || giorniTra(giornoDi(t.modificata), oggi) <= GIORNI_FATTE);
 
 function rigaTask(t) {
   return h('li', { class: t.fatto ? 'fatta' : '' },
@@ -26,15 +29,16 @@ function rigaTask(t) {
 }
 
 function dettaglio(c, s) {
-  const nuovo = h('input', { placeholder: 'Nuovo task per questo corso', maxlength: 200, 'aria-label': 'Nuovo task' });
+  const nuovo = h('input', { placeholder: 'Nuovo task', maxlength: 200, 'aria-label': 'Nuovo task' });
+  const fatte = s.task.filter((t) => t.corsoId === c.id && fattaDaPoco(t, s.oggi));
   const data = h('input', { type: 'date', 'aria-label': 'Data', value: c.dataEsame || '' });
   const tipi = h('div', { class: 'scelta', role: 'group', 'aria-label': 'Tipo di data', style: 'margin-top:0' }, [['Esame', 'Esame'], ['Scadenza di studio', 'Scadenza di studio']].map(([v, t]) =>
     h('button', { type: 'button', 'aria-pressed': tipoData === v, onclick: (e) => { tipoData = v; tipi.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b === e.currentTarget)); } }, t)));
   return [
-    h('ul', { class: 'lista', style: 'margin-top:10px' }, s.task.filter((t) => t.corsoId === c.id && !t.unita).map(rigaTask)),
-    ...s.task.filter((t) => t.corsoId === c.id && t.unita && t.totale > 0).map((t) => h('button', { class: 'piano-btn', type: 'button', 'aria-label': `Apri il piano di studio: ${t.titolo}`, onclick: () => apriPiano(t.id) },
+    h('ul', { class: 'lista', style: 'margin-top:10px' }, s.task.filter((t) => t.corsoId === c.id && !t.fatto && !t.unita).map(rigaTask)),
+    ...s.task.filter((t) => t.corsoId === c.id && !t.fatto && t.unita && t.totale > 0).map((t) => h('button', { class: 'piano-btn', type: 'button', 'aria-label': `Apri il piano di studio: ${t.titolo}`, onclick: () => apriPiano(t.id) },
       h('span', { class: 'corpo' }, h('b', {}, `Piano di studio: ${t.titolo}`),
-        h('small', {}, `${t.unita.toLowerCase()} ${t.svolto} su ${t.totale}${t.quando ? ', entro ' + giornoCorto(t.quando) : ''}`),
+        h('small', {}, `${t.unita.toLowerCase()} ${num(t.svolto)} su ${num(t.totale)}${t.quando ? ', entro ' + giornoCorto(t.quando) : ''}`),
         h('span', { class: 'blocchetti', style: `--c:${colorePer(c)};display:flex` }, Array.from({ length: 7 }, (_, i) => h('i', { class: i < Math.round((t.svolto / t.totale) * 7) ? 'p' : '' })))),
       h('span', { class: 'freccia', 'aria-hidden': 'true' }, '›'))),
     h('div', { class: 'scelta' }, nuovo, h('button', { type: 'button', onclick: () => {
@@ -42,24 +46,30 @@ function dettaglio(c, s) {
       accoda('taskCrea', { id: nuovoId(), titolo: nuovo.value.trim(), corsoId: c.id, quando: '' }, `Aggiunto: ${nuovo.value.trim()}`);
       nuovo.value = '';
     } }, 'Aggiungi')),
+    fatte.length ? h('details', { class: 'fatte' }, h('summary', {}, 'Task fatte', h('span', { class: 'cn g' }, fatte.length)), h('ul', { class: 'lista' }, fatte.map(rigaTask))) : null,
     h('div', { class: 'data-form' }, tipi, h('div', { style: 'margin-top:8px' }, data),
       h('button', { class: 'grande', type: 'button', style: 'min-height:48px;font-size:16px;margin-top:8px', onclick: () => {
         if (!data.value) return mostraErrore('Scegli la data.');
         mostraErrore('');
         accoda('corsoData', { id: nuovoId(), corsoId: c.id, tipo: tipoData, data: data.value }, `Data creata: ${tipoData.toLowerCase()} il ${giornoCorto(data.value)}, ${c.nome}`);
-      } }, 'Crea la data su Notion')),
+      } }, 'Crea la data su Notion'),
+    c.anno === 'Triennale' ? null : h('button', { class: 'fissa', type: 'button', onclick: () => {
+      accoda('corsoStato', { corsoId: c.id, fatto: c.stato !== 'Fatto' }, c.stato === 'Fatto' ? `Corso riaperto: ${c.nome}` : `Corso completato: ${c.nome}`);
+      corsoAperto = '';
+    } }, c.stato === 'Fatto' ? 'Riapri il corso' : 'Ho completato il corso')),
   ];
 }
 
 function cartaCorso(c, s) {
   const aperto = corsoAperto === c.id;
-  return h('div', { class: `corso${aperto ? ' aperto' : ''}` },
+  const daFare = s.task.filter((t) => t.corsoId === c.id && !t.fatto).length;
+  return h('div', { class: `corso${aperto ? ' aperto' : ''}${c.stato === 'Fatto' || c.anno === 'Triennale' ? ' completo' : ''}` },
     h('h2', { style: 'cursor:pointer', tabindex: 0, role: 'button', 'aria-expanded': aperto, onclick: () => { corsoAperto = aperto ? '' : c.id; disegnaCorsi(); },
       onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } } },
       h('i', { class: 'area', style: `background:${colorePer(c)}` }), c.nome),
     h('div', { class: 'riga' }, c.drive ? h('a', { href: c.drive, target: '_blank', rel: 'noopener' }, 'Cartella Drive') : h('span', {}),
-      h('span', { class: 'tenue' }, `${c.fatte} fatte, ${Math.max(c.totali - c.fatte, 0)} da fare`)),
-    blocchetti(c), contoGiorni(c, s.oggi), aperto ? dettaglio(c, s) : null);
+      h('span', { class: 'tenue' }, daFare ? `${daFare} da fare` : 'Niente da fare')),
+    blocchetti(c, daFare), contoGiorni(c, s.oggi), aperto ? dettaglio(c, s) : null);
 }
 
 function disegnaRiordino(s) {
@@ -84,7 +94,8 @@ function disegnaCorsi() {
   if (!s) { radice.replaceChildren(h('p', { class: 'vuoto' }, 'Apri le impostazioni e inserisci indirizzo e chiave dello script.')); return; }
   if (riordino) return disegnaRiordino(s);
   if (pianoAperto) return disegnaPiano(s);
-  const magistrale = s.corsi.filter((c) => c.anno !== 'Triennale'), triennale = s.corsi.filter((c) => c.anno === 'Triennale');
+  // i corsi completati vanno in fondo, sopra la triennale
+  const magistrale = s.corsi.filter((c) => c.anno !== 'Triennale').sort((x, y) => (x.stato === 'Fatto') - (y.stato === 'Fatto')), triennale = s.corsi.filter((c) => c.anno === 'Triennale');
   const ultime = h('section', { class: 'ultime', 'aria-label': 'Ultime modifiche' });
   radice.replaceChildren(
     h('div', { class: 'testa-sez' }, h('span', {}), h('button', { type: 'button', class: 'mod', onclick: () => { riordino = s.corsi.map((c) => c.id); disegnaCorsi(); } }, 'Riordina')),

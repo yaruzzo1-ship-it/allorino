@@ -87,10 +87,13 @@ let statoDemo = null;
 function demo(azione, corpo) {
   const oggi = giornoLocale(new Date());
   if (!statoDemo) {
-    const c = (n, nome, categoria, extra) => ({ id: `00000000-0000-4000-8000-00000000000${n}`, nome, categoria, anno: '2° anno', stato: 'Studio in corso', n, drive: 'https://drive.google.com', dataEsame: '', tipoData: '', fatte: 1, totali: 4, ...extra });
+    const c = (n, nome, categoria, extra) => ({ id: `00000000-0000-4000-8000-00000000000${n}`, nome, categoria, anno: '2° anno', stato: 'Studio in corso', n, drive: 'https://drive.google.com', dataEsame: '', tipoData: '', ...extra });
     const t = (n, titolo, corsoId, quando, extra) => ({ id: `00000000-0000-4000-8000-0000000001${n}`, titolo, corsoId, quando, unita: '', totale: 0, svolto: 0, fatto: false, giorni: {}, ...extra });
-    statoDemo = { ok: true, oggi, corsi: [c(1, 'Radiation and Detectors', 'Fisica moderna'), c(2, 'Statistical Physics I', 'Fisica moderna', { dataEsame: piuGiorni(oggi, 19), tipoData: 'Esame' }), c(3, 'Computational Astrophysics', 'Astrofisica e cosmologia', { dataEsame: piuGiorni(oggi, 6), tipoData: 'Scadenza di studio' })],
-      task: [t(1, 'Consegnare esercizi', '00000000-0000-4000-8000-000000000001', piuGiorni(oggi, -1)), t(2, 'Transizioni di fase', '00000000-0000-4000-8000-000000000002', piuGiorni(oggi, 19), { unita: 'Pagine', totale: 210, svolto: 150 }), t(3, 'Ripasso Feynman', '00000000-0000-4000-8000-000000000001', piuGiorni(oggi, 3))],
+    statoDemo = { ok: true, oggi, corsi: [c(1, 'Radiation and Detectors', 'Fisica moderna'), c(2, 'Statistical Physics I', 'Fisica moderna', { dataEsame: piuGiorni(oggi, 19), tipoData: 'Esame' }), c(3, 'Computational Astrophysics', 'Astrofisica e cosmologia', { dataEsame: piuGiorni(oggi, 6), tipoData: 'Scadenza di studio' }),
+        c(4, 'Applied Statistics', 'Matematica', { stato: 'Fatto' }), c(5, '[T] Analisi 1', 'Matematica', { anno: 'Triennale', stato: 'Fatto' })],
+      task: [t(1, 'Consegnare esercizi', '00000000-0000-4000-8000-000000000001', piuGiorni(oggi, -1)), t(2, 'Transizioni di fase', '00000000-0000-4000-8000-000000000002', piuGiorni(oggi, 19), { unita: 'Pagine', totale: 210, svolto: 150 }), t(3, 'Ripasso Feynman', '00000000-0000-4000-8000-000000000001', piuGiorni(oggi, 3)),
+        t(4, 'Studio dei capitoli', '00000000-0000-4000-8000-000000000001', piuGiorni(oggi, 4), { unita: 'Capitoli', totale: 7, svolto: 1.5 }),
+        t(5, 'Mandare la mail', '00000000-0000-4000-8000-000000000001', piuGiorni(oggi, -2), { fatto: true, modificata: new Date(Date.now() - 2 * 86400000).toISOString() })],
       promemoria: [{ id: '00000000-0000-4000-8000-000000000201', titolo: 'Prenotare l\'aula studio', quando: `${oggi}T18:00:00+01:00`, fatto: false }], sessioni: [] };
   }
   if (azione === 'stato') return JSON.parse(JSON.stringify(statoDemo));
@@ -116,6 +119,7 @@ function h(tag, attrs = {}, ...figli) {
 const CERCHIO = '<svg viewBox="0 0 20 20"><path d="M4 10.5 8.5 15 16 6"/></svg>';
 const icona = (html) => { const s = document.createElement('span'); s.innerHTML = html; return s.firstChild; };
 const ore = (minuti) => { const m = Math.round(minuti); return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m} min`; };
+const num = (x) => String(x).replace('.', ','); // 2.5 -> «2,5»
 const orario = (iso) => new Date(iso).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
 
 // replaceChildren scriverebbe «null» al posto dei figli vuoti: li togliamo, come fa h().

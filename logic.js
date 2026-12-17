@@ -42,38 +42,45 @@ function istante(ms) {
 // Le date con l'ora arrivano da Notion anche in UTC: contano giorno e ora del telefono.
 const giornoDi = (quando) => (quando.length > 10 ? giornoLocale(new Date(quando)) : quando);
 
+// I capitoli si contano a mezzi, le altre unità a interi: il calcolo lavora in «passi» interi e poi torna nell'unità vera.
+const passoDi = (unita) => (unita === 'Capitoli' ? 0.5 : 1);
+// Il primo numero di un intervallo: pagina 1 se hai fatto 0 pagine, ma «0» capitoli se ne hai fatti 0 (è un punto di arrivo, non un elemento).
+const dopo = (svolto, passo) => (passo === 1 ? svolto + 1 : svolto);
+
 // Quanto resta da fare oggi per un piano: il lavoro che resta diviso per i giorni che restano (oggi compreso), per eccesso.
-function quotaOggi({ svolto, totale, scadenza, oggi }) {
+function quotaOggi({ svolto, totale, scadenza, oggi, passo = 1 }) {
   const restano = totale - svolto;
   if (restano <= 0) return null;
   const giorni = scadenza && scadenza > oggi ? giorniTra(oggi, scadenza) + 1 : 1;
-  return { da: svolto + 1, a: svolto + Math.ceil(restano / giorni), restano, giorni };
+  return { da: dopo(svolto, passo), a: svolto + Math.ceil(Math.round(restano / passo) / giorni) * passo, restano, giorni };
 }
 
 // Il piano giorno per giorno: il lavoro che resta diviso per i giorni che restano (oggi e scadenza compresi), per eccesso.
 // `giorni` sono i giorni cambiati a mano ({data: quanto}): restano come sono e gli altri si ricalcolano. Senza scadenza è tutto oggi.
-function pianoGiorni({ svolto, totale, scadenza, oggi, giorni = {} }) {
-  let resto = totale - svolto;
+function pianoGiorni({ svolto, totale, scadenza, oggi, giorni = {}, passo = 1 }) {
+  const passi = (x) => Math.round(x / passo);
+  const fissiMano = Object.fromEntries(Object.entries(giorni).map(([g, n]) => [g, passi(n)]));
+  let resto = passi(totale) - passi(svolto);
   if (resto <= 0) return [];
   const quanti = scadenza && scadenza > oggi ? giorniTra(oggi, scadenza) + 1 : 1;
   const data = (i) => piuGiorni(oggi, i);
   const fuori = [];
-  let da = svolto + 1;
+  let da = passi(svolto) + 1;
   for (let i = 0; i < quanti && resto > 0; i++) {
     let liberi = 0, fissi = 0;
-    for (let k = i; k < quanti; k++) { if (giorni[data(k)] === undefined) liberi++; else if (k > i) fissi += giorni[data(k)]; }
-    const n = Math.min(giorni[data(i)] !== undefined ? giorni[data(i)] : Math.ceil(Math.max(resto - fissi, 0) / liberi), resto);
+    for (let k = i; k < quanti; k++) { if (fissiMano[data(k)] === undefined) liberi++; else if (k > i) fissi += fissiMano[data(k)]; }
+    const n = Math.min(fissiMano[data(i)] !== undefined ? fissiMano[data(i)] : Math.ceil(Math.max(resto - fissi, 0) / liberi), resto);
     fuori.push({ giorno: data(i), da, a: da + n - 1, n });
     da += n; resto -= n;
   }
   if (resto > 0) { const u = fuori[fuori.length - 1]; u.a += resto; u.n += resto; } // i giorni cambiati a mano non bastano: il resto va all'ultimo
-  return fuori;
+  return fuori.map((g) => ({ ...g, da: passo === 1 ? g.da : (g.da - 1) * passo, a: g.a * passo, n: g.n * passo }));
 }
 
 // Il piano di oggi: parte dal segnalibro del mattino (`base`, salvata dall'app) così spuntare una voce non sposta le altre. Il giorno dopo riparte.
 function pianoDelGiorno(task, oggi, base) {
   if (!base || base.giorno !== oggi) base = { giorno: oggi, svolto: task.svolto };
-  const giorni = pianoGiorni({ svolto: base.svolto, totale: task.totale, scadenza: task.quando ? giornoDi(task.quando) : '', oggi, giorni: task.giorni || {} })
+  const giorni = pianoGiorni({ svolto: base.svolto, totale: task.totale, scadenza: task.quando ? giornoDi(task.quando) : '', oggi, giorni: task.giorni || {}, passo: passoDi(task.unita) })
     .map((g) => ({ ...g, fatta: g.n > 0 && task.svolto >= g.a }));
   return { base, giorni };
 }
@@ -82,7 +89,7 @@ function quotaDelGiorno(task, oggi, base) {
   const { base: b, giorni } = pianoDelGiorno(task, oggi, base);
   const g = giorni[0];
   if (!g || g.n === 0 || g.fatta) return { quota: null, base: b };
-  return { quota: { da: Math.max(g.da, task.svolto + 1), a: g.a, restano: g.a - task.svolto }, base: b };
+  return { quota: { da: Math.max(g.da, dopo(task.svolto, passoDi(task.unita))), a: g.a, restano: g.a - task.svolto }, base: b };
 }
 
 function livelloDa(minuti) {
@@ -142,7 +149,7 @@ function gruppiUrgenza(voci, oggi) {
   return g;
 }
 
-// ---- timer. timer = { corso, modalita, inizio, pause: [{ da, a | null }], ultimoSegno } (millisecondi)
+// ---- timer. timer = { corso, modalita, inizio, pause: [{ da, a | null }] } (millisecondi)
 function timerCalcola(timer, adesso) {
   const manuale = timer.pause.reduce((t, p) => t + ((p.a ?? adesso) - p.da), 0);
   const inPausa = timer.pause.some((p) => p.a === null);
@@ -171,13 +178,6 @@ function ricontrolla(timer, adesso) {
   const c = timerCalcola(timer, adesso);
   if (c.manuale || c.restanoMs === null || c.restanoMs <= 30000) return null;
   return new Date(adesso + c.restanoMs - 30000).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-}
-
-// Ferma il timer dove era (una pausa aperta all'istante dato): chiudendo l'app, cambiando app o bloccando lo schermo il tempo non scorre.
-function congela(timer, adesso) {
-  const ultima = timer.pause[timer.pause.length - 1];
-  if (ultima && ultima.a === null) return timer;
-  return { ...timer, pause: [...timer.pause, { da: adesso, a: null }] };
 }
 
 // ---- coda: le modifiche partono dopo 30 secondi e si annullano; uscendo dall'app partono subito.
@@ -216,16 +216,18 @@ function applicaOperazioni(stato, ops) {
   if (!stato) return stato;
   const s = JSON.parse(JSON.stringify(stato));
   const task = (id) => s.task.find((x) => x.id === id);
-  ops.forEach(({ azione, corpo: c }) => {
-    if (azione === 'taskSpunta' && task(c.id)) task(c.id).fatto = c.fatto;
+  ops.forEach(({ azione, corpo: c, creata }) => {
+    const adesso = new Date(creata || Date.now()).toISOString();
+    if (azione === 'taskSpunta' && task(c.id)) Object.assign(task(c.id), { fatto: c.fatto, modificata: adesso });
     else if (azione === 'promemoriaSpunta') Object.assign(s.promemoria.find((x) => x.id === c.id) || {}, { fatto: c.fatto });
     else if (azione === 'taskElimina') s.task = s.task.filter((x) => x.id !== c.id);
     else if (azione === 'taskModifica' && task(c.id)) Object.assign(task(c.id), Object.fromEntries(Object.entries({ titolo: c.titolo, quando: c.quando, corsoId: c.corsoId }).filter(([, v]) => v !== undefined)));
     else if (azione === 'taskCrea') s.task.push({ id: c.id, titolo: c.titolo, corsoId: c.corsoId, quando: c.quando, unita: '', totale: 0, svolto: 0, fatto: false, giorni: {} });
     else if (azione === 'pianoCrea') s.task.push({ id: c.id, titolo: c.titolo, corsoId: c.corsoId, quando: c.scadenza || '', unita: c.unita, totale: c.totale, svolto: c.svolto, fatto: false, giorni: {} });
     else if (azione === 'pianoGiorni' && task(c.id)) task(c.id).giorni = c.giorni;
-    else if (azione === 'segnalibro' && task(c.id)) { task(c.id).svolto = c.svolto; if (task(c.id).totale) task(c.id).fatto = c.svolto >= task(c.id).totale; }
+    else if (azione === 'segnalibro' && task(c.id)) { task(c.id).svolto = c.svolto; if (task(c.id).totale) { task(c.id).fatto = c.svolto >= task(c.id).totale; task(c.id).modificata = adesso; } }
     else if (azione === 'corsoData') Object.assign(s.corsi.find((x) => x.id === c.corsoId) || {}, { dataEsame: c.data, tipoData: c.tipo });
+    else if (azione === 'corsoStato') Object.assign(s.corsi.find((x) => x.id === c.corsoId) || {}, { stato: c.fatto ? 'Fatto' : 'Studio in corso' });
     else if (azione === 'corsiOrdine') c.ordine.forEach((id, i) => { const k = s.corsi.find((x) => x.id === id); if (k) k.n = i + 1; });
     else if (azione === 'sessioneElimina') s.sessioni = s.sessioni.filter((x) => x.id !== c.id);
     else if (azione === 'sessioneModifica') Object.assign(s.sessioni.find((x) => x.id === c.id) || {}, { inizio: c.inizio, fine: c.fine });
@@ -244,7 +246,7 @@ const nuovoId = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? cryp
 
 if (typeof module !== 'undefined') {
   module.exports = {
-    CATEGORIE, FASCE, MODALITA, ATTESA_MS, pianoGiorni, pianoDelGiorno, quotaDelGiorno, giornoLocale, piuGiorni, quandoDa, istante, giornoDi, quotaOggi, livelloDa, giocatore,
-    minutiNelGiorno, validaSessione, applicaOperazioni, gruppiUrgenza, timerCalcola, timerConcludi, congela, ricontrolla, Coda, nuovoId,
+    CATEGORIE, FASCE, MODALITA, ATTESA_MS, passoDi, pianoGiorni, pianoDelGiorno, quotaDelGiorno, giornoLocale, piuGiorni, quandoDa, istante, giornoDi, quotaOggi, livelloDa, giocatore,
+    minutiNelGiorno, validaSessione, applicaOperazioni, gruppiUrgenza, timerCalcola, timerConcludi, ricontrolla, Coda, nuovoId,
   };
 }

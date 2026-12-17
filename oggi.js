@@ -16,17 +16,16 @@ function pillola(voce, gruppo, oggi) {
   return gruppo === 'presto' && d === 1 ? 'domani' : giornoCorto(voce.quando);
 }
 
-// Le cose da fare: task aperte con data, promemoria, e la quota di oggi di ogni piano.
+// Le cose da fare: solo task universitarie (con un corso) aperte con data, e la quota di oggi di ogni piano.
 function vociDaFare(s) {
   const corso = (id) => s.corsi.find((c) => c.id === id);
-  const voci = s.task.filter((t) => !t.fatto && t.quando).map((t) => ({ id: t.id, tipo: 'task', titolo: t.titolo, quando: t.quando, corso: corso(t.corsoId), task: t }));
-  s.promemoria.filter((p) => !p.fatto).forEach((p) => voci.push({ id: p.id, tipo: 'promemoria', titolo: p.titolo, quando: p.quando }));
+  const voci = s.task.filter((t) => !t.fatto && t.quando && corso(t.corsoId)).map((t) => ({ id: t.id, tipo: 'task', titolo: t.titolo, quando: t.quando, corso: corso(t.corsoId), task: t }));
   const quote = carica('quote', {}); // il segnalibro del mattino di ogni piano
-  s.task.filter((t) => !t.fatto && t.unita && t.totale > 0).forEach((t) => {
+  s.task.filter((t) => !t.fatto && t.unita && t.totale > 0 && corso(t.corsoId)).forEach((t) => {
     const r = quotaDelGiorno(t, s.oggi, quote[t.id]);
     quote[t.id] = r.base;
     const q = r.quota;
-    if (q) voci.push({ id: 'q' + t.id, tipo: 'quota', titolo: `${t.titolo}: ${t.unita.toLowerCase()} ${q.da}${q.a > q.da ? '-' + q.a : ''}`, quando: s.oggi, corso: corso(t.corsoId), task: t, quota: q });
+    if (q) voci.push({ id: 'q' + t.id, tipo: 'quota', titolo: `${t.titolo}: ${t.unita.toLowerCase()} ${num(q.da)}${q.a > q.da ? '-' + num(q.a) : ''}`, quando: s.oggi, corso: corso(t.corsoId), task: t, quota: q });
   });
   salva('quote', quote);
   return voci;
@@ -35,7 +34,6 @@ function vociDaFare(s) {
 function riga(v, gruppo, oggi) {
   const spunta = () => {
     if (v.tipo === 'task') accoda('taskSpunta', { id: v.id, fatto: true }, `Spuntato: ${v.titolo}`);
-    else if (v.tipo === 'promemoria') accoda('promemoriaSpunta', { id: v.id, fatto: true }, `Spuntato: ${v.titolo}`);
     else accoda('segnalibro', { id: v.task.id, svolto: v.quota.a }, `Segnalibro: ${v.task.titolo}`);
   };
   const modifica = () => (v.tipo === 'quota' ? apriSegnalibro(v.task) : apriModifica({ id: v.id, azione: v.tipo === 'task' ? 'taskModifica' : null, titolo: v.titolo, quando: v.quando, elimina: false }));
@@ -43,7 +41,7 @@ function riga(v, gruppo, oggi) {
     h('button', { class: 'tondo', type: 'button', 'aria-label': 'Segna fatto', onclick: spunta }, icona(CERCHIO)),
     h('button', { class: 'voce', type: 'button', onclick: modifica },
       h('span', { class: 't' }, v.titolo),
-      h('small', {}, v.corso ? [h('i', { class: 'area', style: `background:${colorePer(v.corso)}` }), v.corso.nome] : 'Promemoria')),
+      h('small', {}, h('i', { class: 'area', style: `background:${colorePer(v.corso)}` }), v.corso.nome)),
     h('span', { class: `sc ${GRUPPI.find((x) => x[0] === gruppo)[2]}` }, pillola(v, gruppo, oggi)));
 }
 
@@ -71,9 +69,9 @@ function apriModifica({ id, azione, titolo, quando, elimina }) {
 
 function apriSegnalibro(task) {
   const d = h('dialog', { id: 'modifica' });
-  const n = h('input', { type: 'number', value: task.svolto, min: 0, max: task.totale, 'aria-label': 'A che punto sei' });
+  const n = h('input', { type: 'number', value: task.svolto, min: 0, max: task.totale, step: passoDi(task.unita), 'aria-label': 'A che punto sei' });
   const chiudi = () => { d.close(); d.remove(); };
-  d.append(h('form', { onsubmit: (e) => e.preventDefault() }, h('label', {}, `${task.titolo}: a che punto sei (di ${task.totale})`, n),
+  d.append(h('form', { onsubmit: (e) => e.preventDefault() }, h('label', {}, `${task.titolo}: a che punto sei (di ${num(task.totale)})`, n),
     h('div', { class: 'scelta' }, h('button', { type: 'button', class: 'grande', style: 'margin:0;min-height:44px', onclick: () => { accoda('segnalibro', { id: task.id, svolto: Number(n.value) }, `Segnalibro: ${task.titolo}`); chiudi(); } }, 'Salva'),
       h('button', { type: 'button', onclick: chiudi }, 'Chiudi'))));
   document.body.append(d);
@@ -113,8 +111,10 @@ function iniziaOggi() {
   const data = h('input', { type: 'date', id: 't-data', 'aria-label': 'Data' });
   const ora = h('input', { type: 'time', id: 't-ora', 'aria-label': 'Ora' });
   const fasce = h('div', { class: 'scelta fasce', role: 'group', 'aria-label': 'Fascia oraria', hidden: true });
+  const evidenzia = () => rapide.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', data.value === piuGiorni(giornoLocale(new Date()), Number(b.dataset.n))));
   const rapide = h('div', { class: 'scelta', role: 'group', 'aria-label': 'Date rapide' }, [['Oggi', 0], ['Domani', 1], ['+3 giorni', 3], ['+7 giorni', 7]].map(([t, n]) =>
-    h('button', { type: 'button', onclick: () => { data.value = piuGiorni(giornoLocale(new Date()), n); fasce.hidden = false; } }, t)));
+    h('button', { type: 'button', 'data-n': n, 'aria-pressed': false, onclick: () => { data.value = piuGiorni(giornoLocale(new Date()), n); fasce.hidden = false; evidenzia(); } }, t)));
+  data.addEventListener('input', () => { fasce.hidden = !data.value; evidenzia(); });
   Object.entries(FASCE).forEach(([nome, hh]) => fasce.append(h('button', { type: 'button', 'aria-pressed': false, onclick: (e) => {
     const attiva = ora.value === hh;
     ora.value = attiva ? '' : hh;
@@ -127,6 +127,7 @@ function iniziaOggi() {
     h('section', { class: 'blocco' }, h('h2', {}, 'Quando'), h('div', { class: 'scelta', style: 'margin-top:0' }, data, ora), rapide, fasce),
     h('button', { class: 'grande', type: 'button', onclick: () => {
       if (!titolo.value.trim()) return mostraErrore('Scrivi cosa devi fare.');
+      if (!corso.value) return mostraErrore('Scegli il corso: qui ci sono solo task universitarie.');
       mostraErrore('');
       accoda('taskCrea', { id: nuovoId(), titolo: titolo.value.trim(), corsoId: corso.value, quando: quandoDa(data.value, ora.value) }, `Aggiunto: ${titolo.value.trim()}`);
       titolo.value = '';
@@ -135,7 +136,7 @@ function iniziaOggi() {
   // piano di studio
   const pTitolo = h('input', { id: 'p-titolo', placeholder: 'Che cosa studi', maxlength: 200, 'aria-label': 'Che cosa studi' });
   const pCorso = h('select', { id: 'p-corso', 'aria-label': 'Corso' });
-  const campo = (nome, id, valore) => h('label', { class: 'cam' }, nome, h('input', { type: 'number', id, min: 0, value: valore }));
+  const campo = (nome, id, valore) => h('label', { class: 'cam' }, nome, h('input', { type: 'number', id, min: 0, step: 0.5, value: valore })); // mezzi solo per i capitoli: li controlla calcola()
   const pDa = campo('Da', 'p-da', 1), pA = campo('Fino a', 'p-a', ''), pSei = campo('Sei a', 'p-sei', '');
   const pScad = h('input', { type: 'date', id: 'p-scad', 'aria-label': 'Un\'altra data', hidden: true });
   const quota = h('div', { class: 'quota', role: 'status', hidden: true });
@@ -144,11 +145,12 @@ function iniziaOggi() {
     const scadenza = pScad.hidden ? (corsoSel && corsoSel.dataEsame) || '' : pScad.value;
     const totale = Number(pA.querySelector('input').value), sei = pSei.querySelector('input').value;
     const svolto = sei !== '' ? Number(sei) : Number(pDa.querySelector('input').value || 1) - 1;
-    const q = totale > 0 ? quotaOggi({ svolto, totale, scadenza, oggi: vista().oggi }) : null;
+    const passo = passoDi(fo.unita);
+    const q = totale > 0 ? quotaOggi({ svolto, totale, scadenza, oggi: vista().oggi, passo }) : null;
     quota.hidden = !q;
-    if (q) quota.replaceChildren(h('b', {}, `Restano ${q.restano} ${fo.unita.toLowerCase()} in ${q.giorni} ${q.giorni === 1 ? 'giorno' : 'giorni'}`),
-      h('span', {}, `Oggi ${q.da}${q.a > q.da ? '-' + q.a : ''}.`));
-    return { totale, svolto, scadenza };
+    if (q) quota.replaceChildren(h('b', {}, `Restano ${num(q.restano)} ${fo.unita.toLowerCase()} in ${q.giorni} ${q.giorni === 1 ? 'giorno' : 'giorni'}`),
+      h('span', {}, `Oggi ${num(q.da)}${q.a > q.da ? '-' + num(q.a) : ''}.`));
+    return { totale, svolto, scadenza, passo };
   };
   const unita = scelta(UNITA_PIANO.map((u) => [u, u]), () => fo.unita, (u) => { fo.unita = u; calcola(); });
   const scad = scelta([['esame', 'Alla data dell\'esame'], ['altra', 'Un\'altra data']], () => (pScad.hidden ? 'esame' : 'altra'), (v) => { pScad.hidden = v === 'esame'; calcola(); });
@@ -160,8 +162,10 @@ function iniziaOggi() {
     h('section', { class: 'blocco' }, h('h2', {}, 'Entro quando'), scad, h('div', { style: 'margin-top:8px' }, pScad)),
     quota,
     h('button', { class: 'grande', type: 'button', onclick: () => {
-      const { totale, svolto, scadenza } = calcola();
+      const { totale, svolto, scadenza, passo } = calcola();
       if (!pTitolo.value.trim()) return mostraErrore('Scrivi che cosa studi.');
+      if (!pCorso.value) return mostraErrore('Scegli il corso.');
+      if (Math.round(totale / passo) !== totale / passo || Math.round(svolto / passo) !== svolto / passo) return mostraErrore(`Per ${fo.unita.toLowerCase()} servono numeri ${passo === 1 ? 'interi' : 'interi o con mezzo (2,5)'}.`);
       if (!(totale > 0) || svolto >= totale) return mostraErrore('Controlla i numeri: il lavoro da fare deve essere più grande del punto a cui sei.');
       mostraErrore('');
       accoda('pianoCrea', { id: nuovoId(), titolo: pTitolo.value.trim(), corsoId: pCorso.value, unita: fo.unita, totale, svolto, scadenza: pScad.hidden ? '' : scadenza }, `Piano: ${pTitolo.value.trim()}`);
@@ -183,7 +187,7 @@ function iniziaOggi() {
     h('div', { id: 'moduli' }, tipo, formTask, formPiano),
     h('section', { class: 'ultime', id: 'ultime-oggi', 'aria-label': 'Ultime modifiche' }));
 }
-const UNITA_PIANO = ['Pagine', 'Esercizi', 'Documenti'];
+const UNITA_PIANO = ['Pagine', 'Esercizi', 'Documenti', 'Capitoli'];
 
 function disegnaOggi() {
   const s = vista();
@@ -196,7 +200,7 @@ function disegnaOggi() {
       h('h2', { class: `gr ${c}` }, nome, h('span', { class: 'n' }, g[k].length)),
       h('ul', { class: 'lista' }, g[k].map((v) => riga(v, k, s.oggi))),
     ]));
-  selezionaCorso($('t-corso'), s.corsi);
-  selezionaCorso($('p-corso'), s.corsi);
+  selezionaCorso($('t-corso'), s.corsi, 'Scegli il corso');
+  selezionaCorso($('p-corso'), s.corsi, 'Scegli il corso');
   disegnaUltime($('ultime-oggi'));
 }

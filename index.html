@@ -10,6 +10,8 @@
 <style>
   @font-face { font-family: "Pixelify Sans"; font-style: normal; font-weight: 400 700; font-display: swap; src: url("fonts/pixelify-sans-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC; }
   @font-face { font-family: "Pixelify Sans"; font-style: normal; font-weight: 400 700; font-display: swap; src: url("fonts/pixelify-sans-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+1E00-1EFF; }
+  /* le cifre vengono da VT323: nel Pixelify Sans il 2 e il 5 sono identici */
+  @font-face { font-family: "Cifre"; font-style: normal; font-weight: 400 700; font-display: swap; size-adjust: 125%; src: url("fonts/vt323-latin.woff2") format("woff2"); unicode-range: U+0030-0039; }
 
   :root {
     --sfondo: #fff; --carta: #f4f6fb; --testo: #151b26; --tenue: #5a6478; --bordo: #c9d1df;
@@ -17,7 +19,7 @@
     --alloro: #2f7d4f; --rosso: #b3261e;
     --mat: #5b9bff; --cla: #4cc38a; --mod: #a78bfa; --astro: #ff9f43; --lab: #2ec4d6; --inf: #f472b6; --tes: #c4d65a; /* stesse tinte dei grafici */
     --inchiostro: #171717; --oro: #f0b63a; --crema: #f1ede4;
-    --gioco: "Pixelify Sans", ui-monospace, monospace;
+    --gioco: "Cifre", "Pixelify Sans", ui-monospace, monospace;
     --su: #fff; /* testo sopra i colori pieni */
   }
   /* tema scuro: come le altre app, segue il telefono; l'attributo serve a forzarlo */
@@ -106,6 +108,16 @@
   .ordine .t { flex: 1; min-width: 0; font-size: 15px; }
   .ordine button { flex: none; width: 44px; padding: 0; font-size: 20px; }
   .enorme { width: 100%; margin-top: 14px; min-height: 76px; font-size: 26px; font-weight: 700; border-radius: 14px; background: var(--accento); border-color: var(--accento); color: var(--su); }
+  /* corsi completati e triennale: bordo rosso e sfondo leggero */
+  .corso.completo { border: 2px solid var(--rosso); background: color-mix(in srgb, var(--rosso) 8%, var(--sfondo)); }
+  details.fatte { margin-top: 10px; }
+  .corso.completo.aperto { border-color: var(--rosso); background: color-mix(in srgb, var(--rosso) 8%, var(--sfondo)); }
+  details.fatte summary { display: flex; align-items: center; gap: 6px; min-height: 44px; font-weight: 600; cursor: pointer; }
+  details.fatte summary { list-style: none; }
+  details.fatte summary::-webkit-details-marker { display: none; }
+  details.fatte summary::before { content: "▸"; color: var(--tenue); }
+  details.fatte[open] summary::before { content: "▾"; }
+  details.fatte .cn { margin-left: auto; }
   .corso.aperto { border: 2px solid var(--corsi); background: color-mix(in srgb, var(--corsi) 5%, var(--sfondo)); }
   .giorno { display: flex; justify-content: space-between; align-items: baseline; margin: 14px 0 6px; font-size: 13px; color: var(--tenue); }
   .giorno b { font-size: 15px; color: var(--testo); }

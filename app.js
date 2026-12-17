@@ -61,11 +61,9 @@ $('impostazioni').onclose = () => {
 };
 
 addEventListener('online', () => invia());
-addEventListener('pagehide', fermaTimer);
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') { disegna(); aggiorna(); return; }
-  fermaTimer();
-  invia(true); // chi esce dall'app non annulla più: parte tutto adesso, in secondo piano i timer si fermano
+  invia(true); // chi esce dall'app non annulla più: parte tutto adesso. Il timer continua da solo
 });
 setInterval(() => { invia(); disegnaTestata(); }, 5000);
 

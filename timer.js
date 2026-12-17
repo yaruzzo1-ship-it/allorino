@@ -1,21 +1,7 @@
 // Schermata Timer: pomodoro o libero, minuti registrati di oggi (modificabili) e «Aggiungi una sessione».
-let timer = carica('timer', null); // { corso, modalita, inizio, pause, ultimoSegno }
+let timer = carica('timer', null); // { corso, modalita, inizio, pause }: conta anche con l'app chiusa, perché si calcola dagli istanti
 let modalitaScelta = carica('modalita', '25+5');
 let modificaAperta = '';
-// Il timer conta solo con l'app aperta e in primo piano. Se la chiudi, cambi app o blocchi lo schermo si ferma dove era e resta in
-// pausa finché non premi Riavvia. L'ultimo segno di vita (ogni secondo) copre il caso in cui il telefono chiude l'app senza avvisare.
-if (timer) { timer = congela(timer, timer.ultimoSegno ?? timer.inizio); salva('timer', timer); }
-let faseVista = '';
-// Popup (nessun suono): a che ora ricontrollare il telefono. Si apre all'avvio, alla ripresa e a ogni cambio di fase.
-function popupRicontrolla() {
-  const ora = timer && ricontrolla(timer, Date.now());
-  if (!ora || document.getElementById('ricontrolla')) return;
-  const d = h('dialog', { id: 'ricontrolla' }, h('form', { method: 'dialog' }, h('p', { style: 'font-size:18px;margin:0 0 12px' }, `Ricontrolla il telefono alle ${ora}`), h('button', { class: 'grande', style: 'margin:0;min-height:48px' }, 'Ok')));
-  d.addEventListener('close', () => d.remove());
-  document.body.append(d);
-  d.showModal();
-}
-function fermaTimer() { if (timer) { timer = congela(timer, Date.now()); salva('timer', timer); } }
 const daInput = (v) => quandoDa(v.slice(0, 10), v.slice(11, 16));
 const perInput = (iso) => { const d = new Date(iso); return `${giornoLocale(d)}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const mmss = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); const h = Math.floor(s / 3600); const m = Math.floor((s % 3600) / 60); return (h ? `${h}:${String(m).padStart(2, '0')}` : String(m).padStart(2, '0')) + ':' + String(s % 60).padStart(2, '0'); };
@@ -66,10 +52,6 @@ function aggiornaCifre() {
   const ora = ricontrolla(timer, Date.now());
   $('t-ricontrolla').hidden = !ora;
   $('t-ricontrolla').textContent = ora ? `Ricontrolla il telefono alle ${ora}` : '';
-  const vista = c.manuale ? 'ferma' : c.fase;
-  if (faseVista && vista !== faseVista && vista !== 'ferma') popupRicontrolla(); // cambio di fase
-  faseVista = vista;
-  if (!c.manuale) { timer.ultimoSegno = Date.now(); salvaTimer(); } // ultimo segno di vita, ogni secondo
 }
 
 function iniziaTimer() {
@@ -116,9 +98,8 @@ function iniziaTimer() {
     h('div', { id: 't-fuori' }, h('button', { class: 'enorme', id: 't-avvia', type: 'button', onclick: () => {
       if (!$('t-sel').value) return mostraErrore('Scegli il corso che stai studiando.');
       mostraErrore('');
-      timer = { corso: $('t-sel').value, modalita: modalitaScelta, inizio: Date.now(), pause: [], ultimoSegno: Date.now() };
+      timer = { corso: $('t-sel').value, modalita: modalitaScelta, inizio: Date.now(), pause: [] };
       salvaTimer(); disegnaTimer();
-      popupRicontrolla();
     } }, 'Avvia')),
     h('div', { id: 't-vivo', hidden: true },
       h('div', { class: 'fase', id: 't-fase' }), h('div', { class: 'digiti', id: 't-cifre', role: 'timer' }), barra,
@@ -128,7 +109,6 @@ function iniziaTimer() {
         const ultima = timer.pause[timer.pause.length - 1];
         if (ultima && ultima.a === null) ultima.a = Date.now(); else timer.pause.push({ da: Date.now(), a: null });
         salvaTimer(); aggiornaCifre();
-        if (!timer.pause.some((p) => p.a === null)) popupRicontrolla(); // ripreso
       } }, 'Pausa'),
       h('div', { class: 'scelta' }, h('button', { type: 'button', style: 'min-height:48px;font-weight:600;flex:2', onclick: () => concludi() }, 'Concludi e salva'))),
     h('div', { class: 'scelta' }, h('button', { type: 'button', class: 'piccolo', onclick: annullaUltimoInvio }, 'Annulla ultimo invio')),
@@ -171,13 +151,14 @@ function disegnaTimer() {
   $('t-fuori').hidden = !!timer;
   $('t-vivo').hidden = !timer;
   aggiornaCifre();
-  // Le sessioni di oggi e di ieri, tutte modificabili.
+  // Le sessioni di oggi e dei sette giorni prima, tutte modificabili.
   const gruppo = (g, nome, sempre) => {
     const lista = s.sessioni.filter((x) => minutiNelGiorno(x, g) > 0 || giornoDi(x.inizio) === g).sort((a, b) => (a.inizio < b.inizio ? 1 : -1));
     if (!lista.length && !sempre) return null;
     const tot = lista.reduce((n, x) => n + minutiNelGiorno(x, g), 0);
-    return [h('p', { class: 'giorno' }, h('b', {}, nome), h('span', {}, `${ore(tot)} in ${lista.length} ${lista.length === 1 ? 'sessione' : 'sessioni'}`)),
+    return [h('p', { class: 'giorno' }, h('b', {}, nome), h('span', {}, ore(tot))),
       lista.length ? h('ul', { class: 'lista registri' }, lista.map((x) => rigaSessione(x, g))) : h('p', { class: 'vuoto' }, 'Nessuna sessione registrata oggi.')];
   };
-  $('t-registrati').replaceChildren(gruppo(s.oggi, 'Oggi', true), gruppo(piuGiorni(s.oggi, -1), 'Ieri', false));
+  const nomeGiorno = (g) => new Date(g + 'T12:00:00').toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'short' });
+  $('t-registrati').replaceChildren(gruppo(s.oggi, 'Oggi', true), ...Array.from({ length: 7 }, (_, i) => gruppo(piuGiorni(s.oggi, -i - 1), i === 0 ? 'Ieri' : nomeGiorno(piuGiorni(s.oggi, -i - 1)), false)));
 }
