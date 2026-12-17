@@ -54,7 +54,7 @@ async function invia(subito = false) {
     for (const op of subito ? coda.tutte() : coda.pronte(Date.now())) {
       const r = await api(op.azione, op.corpo, subito);
       if (r.errore === 'chiave') { mostraErrore('Chiave errata: controlla le impostazioni.'); break; }
-      if (r.riprova) { mostraErrore('Lo script è occupato, riprovo tra poco.'); break; } // la modifica resta in coda
+      if (r.riprova) { mostraErrore(`Lo script è occupato, riprovo tra poco (${String(r.errore || '').slice(0, 120)}).`); break; } // la modifica resta in coda
       if (!r.ok) mostraErrore(`Non salvato: ${op.descrizione}. ${r.errore}`);
       coda.inviate([op.id]); // salvata o rifiutata: in tutti e due i casi non si riprova
       salvaCoda();
