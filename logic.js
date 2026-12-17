@@ -136,6 +136,14 @@ function validaSessione({ inizio, fine, pausa }, esistenti, adesso, { conferma =
   return { ok: true, minuti: Math.max(0, Math.round(((b - a) / 60000 - pausa) * 100) / 100) };
 }
 
+// Il testo della pillola di una voce: giorno (oggi, domani, ieri, gio 17) e, se c'è l'ora, anche quella. Come in Nodino.
+function pillolaQuando(quando, oggi, ora) {
+  const d = giorniTra(oggi, giornoDi(quando));
+  const giorno = d === 0 ? 'oggi' : d === 1 ? 'domani' : d === -1 ? 'ieri' : d < 0 ? `${-d} giorni fa`
+    : new Date(giornoDi(quando) + 'T12:00:00').toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric' });
+  return quando.length > 10 && ora ? `${giorno} ${ora}` : giorno;
+}
+
 // Scaduti (rosso), oggi (arancio), domani e dopodomani (giallo), entro 7 giorni. Le voci senza data o più lontane restano fuori.
 function gruppiUrgenza(voci, oggi) {
   const g = { scaduti: [], oggi: [], presto: [], settimana: [] };
@@ -247,6 +255,6 @@ const nuovoId = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? cryp
 if (typeof module !== 'undefined') {
   module.exports = {
     CATEGORIE, FASCE, MODALITA, ATTESA_MS, passoDi, pianoGiorni, pianoDelGiorno, quotaDelGiorno, giornoLocale, piuGiorni, quandoDa, istante, giornoDi, quotaOggi, livelloDa, giocatore,
-    minutiNelGiorno, validaSessione, applicaOperazioni, gruppiUrgenza, timerCalcola, timerConcludi, ricontrolla, Coda, nuovoId,
+    minutiNelGiorno, validaSessione, applicaOperazioni, gruppiUrgenza, pillolaQuando, timerCalcola, timerConcludi, ricontrolla, Coda, nuovoId,
   };
 }

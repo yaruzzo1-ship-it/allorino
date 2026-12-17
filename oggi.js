@@ -9,23 +9,28 @@ function giornoCorto(quando) {
   return new Date(giornoDi(quando) + 'T12:00:00').toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric' });
 }
 
-function pillola(voce, gruppo, oggi) {
-  if (gruppo === 'oggi') return voce.quando.length > 10 ? orario(voce.quando) : 'oggi';
-  const d = giorniTra(oggi, giornoDi(voce.quando));
-  if (gruppo === 'scaduti') return d === -1 ? 'ieri' : `${-d} giorni fa`;
-  return gruppo === 'presto' && d === 1 ? 'domani' : giornoCorto(voce.quando);
-}
+const pillola = (voce, oggi) => pillolaQuando(voce.quando, oggi, voce.quando.length > 10 ? orario(voce.quando) : '');
+
+// Una spunta resta visibile per ATTESA_MS (come in Nodino): la riga rimane lì, spuntata, e si può togliere.
+const spuntaRecente = (o) => (o.azione === 'taskSpunta' || o.azione === 'segnalibro') && Date.now() - o.creata < ATTESA_MS;
+let timerSpunte;
 
 // Le cose da fare: solo task universitarie (con un corso) aperte con data, e la quota di oggi di ogni piano.
-function vociDaFare(s) {
+function vociDaFare() {
+  // lo stato con tutte le modifiche tranne le spunte appena fatte: quelle voci restano in elenco, segnate `fatta`
+  const s = applicaOperazioni(stato, coda.voci.filter((o) => !spuntaRecente(o)));
+  const recenti = coda.voci.filter(spuntaRecente);
   const corso = (id) => s.corsi.find((c) => c.id === id);
-  const voci = s.task.filter((t) => !t.fatto && t.quando && corso(t.corsoId)).map((t) => ({ id: t.id, tipo: 'task', titolo: t.titolo, quando: t.quando, corso: corso(t.corsoId), task: t }));
+  const voci = s.task.filter((t) => !t.fatto && t.quando && corso(t.corsoId)).map((t) => ({
+    id: t.id, tipo: 'task', titolo: t.titolo, quando: t.quando, corso: corso(t.corsoId), task: t,
+    fatta: recenti.find((o) => o.azione === 'taskSpunta' && o.corpo.id === t.id)?.id }));
   const quote = carica('quote', {}); // il segnalibro del mattino di ogni piano
   s.task.filter((t) => !t.fatto && t.unita && t.totale > 0 && corso(t.corsoId)).forEach((t) => {
     const r = quotaDelGiorno(t, s.oggi, quote[t.id]);
     quote[t.id] = r.base;
     const q = r.quota;
-    if (q) voci.push({ id: 'q' + t.id, tipo: 'quota', titolo: `${t.titolo}: ${t.unita.toLowerCase()} ${num(q.da)}${q.a > q.da ? '-' + num(q.a) : ''}`, quando: s.oggi, corso: corso(t.corsoId), task: t, quota: q });
+    if (q) voci.push({ id: 'q' + t.id, tipo: 'quota', titolo: `${t.titolo}: ${t.unita.toLowerCase()} ${num(q.da)}${q.a > q.da ? '-' + num(q.a) : ''}`, quando: s.oggi, corso: corso(t.corsoId), task: t, quota: q,
+      fatta: recenti.find((o) => o.azione === 'segnalibro' && o.corpo.id === t.id && o.corpo.svolto >= q.a)?.id });
   });
   salva('quote', quote);
   return voci;
@@ -33,16 +38,22 @@ function vociDaFare(s) {
 
 function riga(v, gruppo, oggi) {
   const spunta = () => {
+    if (v.fatta) { // ripensamento: la spunta non è ancora partita
+      coda.voci = coda.voci.filter((o) => o.id !== v.fatta);
+      coda.storico = coda.storico.filter((o) => o.id !== v.fatta);
+      salvaCoda();
+      return ridisegna();
+    }
     if (v.tipo === 'task') accoda('taskSpunta', { id: v.id, fatto: true }, `Spuntato: ${v.titolo}`);
     else accoda('segnalibro', { id: v.task.id, svolto: v.quota.a }, `Segnalibro: ${v.task.titolo}`);
   };
   const modifica = () => (v.tipo === 'quota' ? apriSegnalibro(v.task) : apriModifica({ id: v.id, azione: v.tipo === 'task' ? 'taskModifica' : null, titolo: v.titolo, quando: v.quando, elimina: false }));
-  return h('li', {},
-    h('button', { class: 'tondo', type: 'button', 'aria-label': 'Segna fatto', onclick: spunta }, icona(CERCHIO)),
+  return h('li', { class: v.fatta ? 'fatta' : '' },
+    h('button', { class: 'tondo', type: 'button', 'aria-label': v.fatta ? 'Togli la spunta' : 'Segna fatto', 'aria-pressed': !!v.fatta, onclick: spunta }, icona(CERCHIO)),
     h('button', { class: 'voce', type: 'button', onclick: modifica },
       h('span', { class: 't' }, v.titolo),
       h('small', {}, h('i', { class: 'area', style: `background:${colorePer(v.corso)}` }), v.corso.nome)),
-    h('span', { class: `sc ${GRUPPI.find((x) => x[0] === gruppo)[2]}` }, pillola(v, gruppo, oggi)));
+    h('span', { class: `sc ${GRUPPI.find((x) => x[0] === gruppo)[2]}` }, pillola(v, oggi)));
 }
 
 // Finestra per cambiare titolo, data e ora (e, dai Corsi, eliminare il task).
@@ -192,7 +203,10 @@ const UNITA_PIANO = ['Pagine', 'Esercizi', 'Documenti', 'Capitoli'];
 function disegnaOggi() {
   const s = vista();
   if (!s) { $('gruppi').replaceChildren(h('p', { class: 'vuoto' }, 'Apri le impostazioni e inserisci indirizzo e chiave dello script. Per provare l\'app scrivi «demo» come indirizzo.')); return; }
-  const g = gruppiUrgenza(vociDaFare(s), s.oggi);
+  const g = gruppiUrgenza(vociDaFare(), s.oggi);
+  clearTimeout(timerSpunte);
+  const scadenze = coda.voci.filter(spuntaRecente).map((o) => o.creata + ATTESA_MS - Date.now());
+  if (scadenze.length) timerSpunte = setTimeout(ridisegna, Math.min(...scadenze) + 50); // poi la voce spuntata sparisce
   $('sommario').replaceChildren('Da fare', ...GRUPPI.map(([k, , c]) => (g[k].length ? h('span', { class: `cn ${c}` }, g[k].length) : null)));
   const vuoti = GRUPPI.every(([k]) => !g[k].length);
   $('gruppi').replaceChildren(vuoti ? h('p', { class: 'vuoto' }, 'Niente da fare nei prossimi 7 giorni.') : null,
