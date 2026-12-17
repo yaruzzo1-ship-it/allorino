@@ -51,6 +51,7 @@ iniziaOggi(); iniziaCorsi(); iniziaTimer(); iniziaGrafici();
 $('ingranaggio').onclick = () => {
   $('url').value = config().url || '';
   $('chiave').value = config().chiave || '';
+  caches.keys().then((k) => { $('versione').textContent = 'Versione ' + (k.filter((n) => n.startsWith('allorino-')).sort((a, b) => parseInt(a.split('-v')[1]) - parseInt(b.split('-v')[1])).pop() || 'non installata').replace('allorino-', ''); });
   $('impostazioni').showModal();
 };
 $('impostazioni').onclose = () => {
@@ -67,7 +68,12 @@ document.addEventListener('visibilitychange', () => {
 });
 setInterval(() => { invia(); disegnaTestata(); }, 5000);
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js');
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js');
+  navigator.serviceWorker.addEventListener('message', (e) => {
+    if (e.data && e.data.aggiornamentoIncompleto) mostraErrore(`Aggiornamento incompleto: su GitHub mancano ${e.data.aggiornamentoIncompleto.join(', ')}. Caricali e riapri l'app.`);
+  });
+}
 if (!config().url) $('impostazioni').showModal();
 mostra(scheda);
 aggiorna().then(aggiornaGrafici);
