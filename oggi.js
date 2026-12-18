@@ -63,7 +63,7 @@ function riga(v, gruppo, oggi) {
     h('button', { class: 'tondo', type: 'button', 'aria-label': v.fatta ? 'Togli la spunta' : 'Segna fatto', 'aria-pressed': !!v.fatta, onclick: spunta }, icona(CERCHIO)),
     h('button', { class: 'voce', type: 'button', onclick: modifica },
       h('span', { class: 't' }, v.titolo),
-      h('small', {}, h('i', { class: 'area', style: `background:${colorePer(v.corso)}` }), v.corso.nome)),
+      h('small', {}, h('i', { class: 'area', style: `background:${colorePer(v.corso)}` }), nomeCorso(v.corso))),
     h('span', { class: 'quando' }, v.nota ? h('span', { class: 'nota-ic', role: 'img', 'aria-label': 'Ha una nota' }, icona(NOTA)) : null, pill));
 }
 
@@ -123,7 +123,7 @@ function ingrandisci(src) {
 function selezionaCorso(sel, corsi, vuoto = 'Nessun corso') {
   const valore = sel.value;
   const elenco = corsi.filter((c) => c.anno !== 'Triennale' && c.stato !== 'Fatto');
-  sel.replaceChildren(h('option', { value: '' }, vuoto), ...elenco.map((c) => h('option', { value: c.id }, c.nome)));
+  sel.replaceChildren(h('option', { value: '' }, vuoto), ...elenco.map((c) => h('option', { value: c.id }, nomeCorso(c))));
   sel.value = elenco.some((c) => c.id === valore) ? valore : '';
 }
 
@@ -162,7 +162,7 @@ function iniziaOggi() {
   // piano di studio
   const pTitolo = h('input', { id: 'p-titolo', placeholder: 'Che cosa studi', maxlength: 200, 'aria-label': 'Che cosa studi' });
   const pCorso = h('select', { id: 'p-corso', 'aria-label': 'Corso' });
-  const campo = (nome, id, valore) => h('label', { class: 'cam' }, nome, h('input', { type: 'number', id, min: 0, step: 0.5, value: valore })); // mezzi solo per i capitoli: li controlla calcola()
+  const campo = (nome, id, valore) => h('label', { class: 'cam' }, nome, h('input', { type: 'number', id, min: 0, step: 0.25, value: valore })); // i quarti e i mezzi dipendono dall'unità: li controlla calcola()
   const pDa = campo('Da', 'p-da', 1), pA = campo('Fino a', 'p-a', ''), pSei = campo('Sei a', 'p-sei', '');
   const pScad = h('input', { type: 'date', id: 'p-scad', 'aria-label': 'Un\'altra data', hidden: true });
   const quota = h('div', { class: 'quota', role: 'status', hidden: true });
@@ -172,10 +172,10 @@ function iniziaOggi() {
     const totale = Number(pA.querySelector('input').value), sei = pSei.querySelector('input').value;
     const svolto = sei !== '' ? Number(sei) : Number(pDa.querySelector('input').value || 1) - 1;
     const passo = passoDi(fo.unita);
-    const q = totale > 0 ? quotaOggi({ svolto, totale, scadenza, oggi: vista().oggi, passo }) : null;
+    const q = totale > 0 ? quotaOggi({ svolto, totale, scadenza, oggi: vista().oggi, unita: fo.unita }) : null;
     quota.hidden = !q;
     if (q) { // anteprima: l'obiettivo, la quota di oggi e una tacca per sessione (la prima, oggi, è colorata)
-      const sessioni = pianoGiorni({ svolto, totale, scadenza, oggi: vista().oggi, giorni: {}, passo }).length || 1;
+      const sessioni = pianoGiorni({ svolto, totale, scadenza, oggi: vista().oggi, giorni: {}, unita: fo.unita }).length || 1;
       const entro = scadenza && scadenza > vista().oggi ? `entro il ${giornoLungo(scadenza)}` : 'oggi';
       quota.replaceChildren(h('b', {}, `Obiettivo: ${num(q.restano)} ${fo.unita.toLowerCase()} ${entro} (${q.giorni} ${q.giorni === 1 ? 'giorno' : 'giorni'})`),
         h('span', { class: 'oggi-q' }, `Oggi: ${fo.unita.toLowerCase()} ${num(q.da)}${q.a > q.da ? '-' + num(q.a) : ''}`),
@@ -198,7 +198,7 @@ function iniziaOggi() {
       const { totale, svolto, scadenza, passo } = calcola();
       if (!pTitolo.value.trim()) return mostraErrore('Scrivi che cosa studi.');
       if (!pCorso.value) return mostraErrore('Scegli il corso.');
-      if (Math.round(totale / passo) !== totale / passo || Math.round(svolto / passo) !== svolto / passo) return mostraErrore(`Per ${fo.unita.toLowerCase()} servono numeri ${passo === 1 ? 'interi' : 'interi o con mezzo (2,5)'}.`);
+      if (Math.round(totale / passo) !== totale / passo || Math.round(svolto / passo) !== svolto / passo) return mostraErrore(`Per ${fo.unita.toLowerCase()} servono numeri ${passo === 1 ? 'interi' : passo === 0.5 ? 'interi o con mezzo (2,5)' : 'multipli di un quarto (2,25)'}.`);
       if (!(totale > 0) || svolto >= totale) return mostraErrore('Controlla i numeri: il lavoro da fare deve essere più grande del punto a cui sei.');
       mostraErrore('');
       accoda('pianoCrea', { id: nuovoId(), titolo: pTitolo.value.trim(), corsoId: pCorso.value, unita: fo.unita, totale, svolto, scadenza: pScad.hidden ? '' : scadenza }, `Piano: ${pTitolo.value.trim()}`);

@@ -16,14 +16,14 @@
   :root {
     --sfondo: #fff; --carta: #f4f6fb; --testo: #151b26; --tenue: #5a6478; --bordo: #c9d1df;
     --oggi: #1f5fbf; --corsi: #247a52; --timer: #c4501c; --grafici: #7b3fb5;
-    --alloro: #2f7d4f; --rosso: #b3261e;
+    --alloro: #2f7d4f; --rosso: #b3261e; --tot-giallo: #a67c00; --tot-arancio: #d2600a;
     --mat: #5b9bff; --cla: #4cc38a; --mod: #a78bfa; --astro: #ff9f43; --lab: #2ec4d6; --inf: #f472b6; --tes: #c4d65a; /* stesse tinte dei grafici */
     --inchiostro: #171717; --oro: #f0b63a; --crema: #f1ede4;
     --gioco: "Cifre", "Pixelify Sans", ui-monospace, monospace;
     --su: #fff; /* testo sopra i colori pieni */
   }
   /* tema scuro: come le altre app, segue il telefono; l'attributo serve a forzarlo */
-  @media (prefers-color-scheme: dark) { :root:not([data-tema="chiaro"]) { --sfondo: #14171d; --carta: #1b1f27; --testo: #e8ecf4; --tenue: #9aa4b8; --bordo: #343c4c; --oggi: #6c9bff; --corsi: #3fb27f; --timer: #ff8f55; --grafici: #b48cf2; --rosso: #ff8a80; --su: #0e1116; } :root:not([data-tema="chiaro"]) html, :root:not([data-tema="chiaro"]) { background: #0b0d11; } }
+  @media (prefers-color-scheme: dark) { :root:not([data-tema="chiaro"]) { --sfondo: #14171d; --carta: #1b1f27; --testo: #e8ecf4; --tenue: #9aa4b8; --bordo: #343c4c; --oggi: #6c9bff; --corsi: #3fb27f; --timer: #ff8f55; --grafici: #b48cf2; --rosso: #ff8a80; --tot-giallo: #f2c94c; --tot-arancio: #ff9f45; --su: #0e1116; } :root:not([data-tema="chiaro"]) html, :root:not([data-tema="chiaro"]) { background: #0b0d11; } }
     * { box-sizing: border-box; }
   body { margin: 0; background: var(--sfondo); color: var(--testo); font: 16px/1.4 system-ui, sans-serif; }
   .telefono { width: 100%; max-width: 480px; min-height: 100dvh; margin: 0 auto; background: var(--sfondo); display: flex; flex-direction: column; }
@@ -267,6 +267,9 @@
   .blocco-timer #t-fuori .enorme, .blocco-timer .enorme { margin-top: 12px; }
   .registri li .voce { flex: 1; min-width: 0; }
   .registri .minuti { flex: none; min-width: 96px; text-align: right; font-size: 25px; line-height: 1; color: var(--timer); white-space: nowrap; }
+
+  /* totali di studio: giallo fino a un'ora, arancione sopra, rosso sopra le tre ore */
+  .tot-giallo { color: var(--tot-giallo) !important; } .tot-arancio { color: var(--tot-arancio) !important; } .tot-rosso { color: var(--rosso) !important; }
 
   .nascosto, [hidden] { display: none !important; }
   .errore { color: var(--rosso); margin: 8px 0 0; overflow-wrap: anywhere; }

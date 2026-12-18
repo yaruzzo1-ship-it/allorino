@@ -14,16 +14,26 @@ function oggiSuCorso(corsoId) {
   return s ? s.sessioni.filter((x) => x.corsoId === corsoId).reduce((t, x) => t + minutiNelGiorno(x, s.oggi), 0) : 0;
 }
 
+// Il timer scrive un blocco di studio per ogni periodo di studio (a 25+5, ogni 25 minuti): le sessioni sono i blocchi uniti dalla regola dei 29 minuti.
+const BLOCCHI_PER_INVIO = 40; // lo script scrive al massimo 40 blocchi per chiamata
+
 function concludi(adesso = Date.now()) {
-  const c = timerConcludi(timer, adesso);
+  const blocchi = timerBlocchi(timer, adesso);
   const corsoId = timer.corso;
-  if (c.minuti < 1) { timer = null; salvaTimer(); mostraErrore('Sessione sotto 1 minuto: non l\'ho salvata.'); return disegnaTimer(); }
+  const totale = blocchi.reduce((n, b) => n + b.minuti, 0);
+  if (!blocchi.length) { timer = null; salvaTimer(); mostraErrore('Sessione sotto 1 minuto: non l\'ho salvata.'); return disegnaTimer(); }
   const s = vista();
-  const v = validaSessione({ inizio: c.inizio, fine: c.fine, pausa: c.pausaMin }, s ? s.sessioni : [], adesso, { conferma: true });
-  if (!v.ok) { mostraErrore(`Non posso salvare: ${v.errore}. Usa «Aggiungi una sessione» per correggere gli orari.`); return; }
+  for (const b of blocchi) {
+    const v = validaSessione({ inizio: b.inizio, fine: b.fine, pausa: 0 }, s ? s.sessioni : [], adesso, { conferma: true });
+    if (!v.ok) { mostraErrore(`Non posso salvare: ${v.errore}. Usa «Aggiungi una sessione» per correggere gli orari.`); return; }
+  }
   mostraErrore('');
   const corso = s && s.corsi.find((x) => x.id === corsoId);
-  accoda('sessioneCrea', { id: nuovoId(), corsoId, inizio: c.inizio, fine: c.fine, pausa: c.pausaMin, origine: 'Timer', conferma: true }, `Sessione: ${corso ? corso.nome : ''}, ${ore(c.minuti)}`);
+  const gruppo = nuovoId(); // più invii dello stesso gesto: «Annulla ultimo» li toglie insieme
+  for (let i = 0; i < blocchi.length; i += BLOCCHI_PER_INVIO) {
+    const parte = blocchi.slice(i, i + BLOCCHI_PER_INVIO).map((b) => ({ id: nuovoId(), inizio: b.inizio, fine: b.fine }));
+    accoda('sessioneCreaBlocchi', { corsoId, blocchi: parte, origine: 'Timer', conferma: true }, `Sessione: ${corso ? corso.nome : ''}, ${ore(totale)}`, gruppo);
+  }
   timer = null;
   salvaTimer();
   disegnaTimer();
@@ -38,8 +48,9 @@ function aggiornaCifre() {
   const lunghezza = ciclo ? (c.fase === 'studio' ? ciclo[0] : ciclo[1]) * 60000 : 3600000;
   const dentro = c.restanoMs === null ? c.studioMs % 3600000 : lunghezza - c.restanoMs;
   $('t-barra').childNodes.forEach((i, k) => i.classList.toggle('p', k < Math.round((dentro / lunghezza) * 26)));
-  $('t-sessione').textContent = ore(c.studioMs / 60000);
-  $('t-oggi').textContent = ore(oggiSuCorso(timer.corso) + c.studioMs / 60000);
+  const sessione = c.studioMs / 60000, oggi = oggiSuCorso(timer.corso) + sessione;
+  $('t-sessione').textContent = ore(sessione); $('t-sessione').className = `tot-${coloreOre(sessione)}`;
+  $('t-oggi').textContent = ore(oggi); $('t-oggi').className = `tot-${coloreOre(oggi)}`;
   $('t-pausa').textContent = c.manuale ? 'Riavvia' : 'Pausa';
   const ora = ricontrolla(timer, Date.now());
   $('t-ricontrolla').hidden = !ora;
@@ -110,27 +121,44 @@ function iniziaTimer() {
   setInterval(() => { if (timer) aggiornaCifre(); }, 1000);
 }
 
-function rigaSessione(x, oggi) {
+const minutiSessioneNelGiorno = (x, giorno) => x.blocchi.reduce((n, b) => n + minutiNelGiorno(b, giorno), 0);
+
+// Una sessione è un gruppo di blocchi: aperta, mostra ogni blocco (modificabile ed eliminabile) e il tasto per eliminarla tutta.
+function rigaSessione(x, giorno, s) {
   const aperta = modificaAperta === x.id;
-  const ini = h('input', { type: 'datetime-local', value: x.fine ? perInput(x.inizio) : '', 'aria-label': 'Inizio' });
-  const fin = h('input', { type: 'datetime-local', value: x.fine ? perInput(x.fine) : '', 'aria-label': 'Fine' });
-  const s = vista();
-  return h('li', { class: aperta ? 'aperta' : '' },
-    aperta
-      ? h('div', { class: 'modifica-reg' }, h('p', { class: 'corso-reg' }, x.corso),
-        h('div', { class: 'scelta', style: 'margin-top:0' }, h('label', {}, 'Inizio', ini), h('label', {}, 'Fine', fin)),
-        h('div', { class: 'scelta' },
-          h('button', { type: 'button', class: 'grande', style: 'min-height:44px;font-size:15px;margin:0', onclick: () => {
-            const v = validaSessione({ inizio: daInput(ini.value), fine: daInput(fin.value), pausa: x.pausa || 0 }, s.sessioni, Date.now(), { conferma: true, escludi: x.id });
-            if (!v.ok) return mostraErrore(`Non posso salvare: ${v.errore}.`);
-            mostraErrore('');
-            accoda('sessioneModifica', { id: x.id, inizio: daInput(ini.value), fine: daInput(fin.value) }, `Modificata la sessione delle ${orario(daInput(ini.value))}`);
-            modificaAperta = ''; disegnaTimer();
-          } }, 'Salva'),
-          h('button', { type: 'button', class: 'cestino', 'aria-label': 'Elimina la sessione', onclick: () => { accoda('sessioneElimina', { id: x.id }, `Eliminata la sessione delle ${orario(x.inizio)}`); modificaAperta = ''; disegnaTimer(); } }, icona(CESTINO))))
-      : [h('div', { class: 'voce' }, h('span', { class: 't' }, x.fine ? `Dalle ${orario(x.inizio)} alle ${orario(x.fine)}` : 'Solo il giorno'), h('small', {}, x.corso)),
-      h('span', { class: 'minuti px' }, minuti(minutiNelGiorno(x, oggi))),
-      x.fine ? h('button', { type: 'button', class: 'mod icona-btn', 'aria-label': 'Modifica la sessione', onclick: () => { modificaAperta = x.id; disegnaTimer(); } }, icona(PENNA)) : null]);
+  const corso = s.corsi.find((c) => c.id === x.corsoId);
+  const nome = corso ? nomeCorso(corso) : x.corso;
+  if (!aperta) {
+    return h('li', {},
+      h('div', { class: 'voce' }, h('span', { class: 't' }, x.fine ? `Dalle ${orario(x.inizio)} alle ${orario(x.fine)}` : 'Solo il giorno'),
+        h('small', {}, nome, x.blocchi.length > 1 ? ` · ${x.blocchi.length} blocchi` : '')),
+      h('span', { class: 'minuti px' }, minuti(minutiSessioneNelGiorno(x, giorno))),
+      x.fine ? h('button', { type: 'button', class: 'mod icona-btn', 'aria-label': 'Modifica la sessione', onclick: () => { modificaAperta = x.id; disegnaTimer(); } }, icona(PENNA)) : null);
+  }
+  const rigaBlocco = (b) => {
+    const ini = h('input', { type: 'datetime-local', value: perInput(b.inizio), 'aria-label': 'Inizio' });
+    const fin = h('input', { type: 'datetime-local', value: perInput(b.fine), 'aria-label': 'Fine' });
+    return h('div', { style: 'padding:8px 0;border-top:1px solid var(--bordo)' }, h('div', { class: 'scelta', style: 'margin-top:0' }, h('label', {}, 'Inizio', ini), h('label', {}, 'Fine', fin)),
+      h('div', { class: 'scelta', style: 'margin-top:6px' },
+      h('button', { type: 'button', style: 'min-height:44px', 'aria-label': 'Salva il blocco', onclick: () => {
+        const v = validaSessione({ inizio: daInput(ini.value), fine: daInput(fin.value), pausa: b.pausa || 0 }, s.sessioni, Date.now(), { conferma: true, escludi: b.id });
+        if (!v.ok) return mostraErrore(`Non posso salvare: ${v.errore}.`);
+        mostraErrore('');
+        accoda('sessioneModifica', { id: b.id, inizio: daInput(ini.value), fine: daInput(fin.value) }, `Modificato il blocco delle ${orario(daInput(ini.value))}`);
+      } }, 'Salva'),
+      h('button', { type: 'button', class: 'cestino', style: 'min-height:44px', 'aria-label': 'Elimina il blocco', onclick: () => accoda('sessioneElimina', { id: b.id }, `Eliminato il blocco delle ${orario(b.inizio)}`) }, icona(CESTINO))));
+  };
+  return h('li', { class: 'aperta' }, h('div', { class: 'modifica-reg' },
+    h('p', { class: 'corso-reg' }, nome, ' · ', h('b', { class: `tot-${coloreOre(x.minuti)}` }, ore(x.minuti))),
+    ...x.blocchi.map(rigaBlocco),
+    h('div', { class: 'scelta' },
+      h('button', { type: 'button', style: 'min-height:44px', onclick: () => { modificaAperta = ''; disegnaTimer(); } }, 'Chiudi'),
+      h('button', { type: 'button', class: 'cestino', style: 'flex:2;display:flex;gap:6px;align-items:center;justify-content:center;font-weight:600', 'aria-label': 'Elimina la sessione', onclick: () => {
+        if (!confirm(`Sei sicuro di voler eliminare questa sessione (${ore(x.minuti)}, ${x.blocchi.length === 1 ? '1 blocco' : x.blocchi.length + ' blocchi'})?`)) return;
+        const gruppo = nuovoId();
+        modificaAperta = '';
+        x.blocchi.forEach((b) => accoda('sessioneElimina', { id: b.id }, `Eliminata la sessione delle ${orario(x.inizio)}`, gruppo));
+      } }, icona(CESTINO), ' Elimina la sessione'))));
 }
 
 function disegnaTimer() {
@@ -143,13 +171,15 @@ function disegnaTimer() {
   $('t-fuori').hidden = !!timer;
   $('t-vivo').hidden = !timer;
   aggiornaCifre();
-  // Le sessioni di oggi e dei sette giorni prima, tutte modificabili.
+  // Le sessioni di oggi e dei sette giorni prima. Se una modifica divide o unisce la sessione aperta, la sua chiave cambia e il pannello si chiude.
+  const sessioni = raggruppaSessioni(s.sessioni);
+  if (modificaAperta && !sessioni.some((x) => x.id === modificaAperta)) modificaAperta = '';
   const gruppo = (g, nome, sempre) => {
-    const lista = s.sessioni.filter((x) => minutiNelGiorno(x, g) > 0 || giornoDi(x.inizio) === g).sort((a, b) => (a.inizio < b.inizio ? 1 : -1));
+    const lista = sessioni.filter((x) => minutiSessioneNelGiorno(x, g) > 0 || giornoDi(x.inizio) === g).sort((a, b) => (a.inizio < b.inizio ? 1 : -1));
     if (!lista.length && !sempre) return null;
-    const tot = lista.reduce((n, x) => n + minutiNelGiorno(x, g), 0);
-    return [h('p', { class: 'giorno' }, h('b', {}, nome), h('span', {}, minuti(tot))),
-      lista.length ? h('ul', { class: 'lista registri' }, lista.map((x) => rigaSessione(x, g))) : h('p', { class: 'vuoto' }, 'Nessuna sessione registrata oggi.')];
+    const tot = lista.reduce((n, x) => n + minutiSessioneNelGiorno(x, g), 0);
+    return [h('p', { class: 'giorno' }, h('b', {}, nome), h('span', { class: `tot-${coloreOre(tot)}` }, ore(tot))),
+      lista.length ? h('ul', { class: 'lista registri' }, lista.map((x) => rigaSessione(x, g, s))) : h('p', { class: 'vuoto' }, 'Nessuna sessione registrata oggi.')];
   };
   const nomeGiorno = (g) => new Date(g + 'T12:00:00').toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'short' });
   $('t-registrati').replaceChildren(gruppo(s.oggi, 'Oggi', true), ...Array.from({ length: 7 }, (_, i) => gruppo(piuGiorni(s.oggi, -i - 1), i === 0 ? 'Ieri' : nomeGiorno(piuGiorni(s.oggi, -i - 1)), false)));

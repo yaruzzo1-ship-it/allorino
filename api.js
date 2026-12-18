@@ -21,8 +21,9 @@ function mostraErrore(testo) {
 }
 
 // Una modifica: si vede subito, parte dopo 30 secondi (o uscendo dall'app) e si annulla finché non è partita.
-function accoda(azione, corpo, descrizione) {
-  coda.aggiungi({ azione, corpo, descrizione }, Date.now());
+// `gruppo` lega le operazioni di uno stesso gesto: «Annulla ultimo» le annulla insieme.
+function accoda(azione, corpo, descrizione, gruppo) {
+  coda.aggiungi({ azione, corpo, descrizione, gruppo }, Date.now());
   salvaCoda();
   ridisegna();
 }
@@ -136,7 +137,6 @@ function adattaNota(t) {
   t.style.height = 'auto';
   t.style.height = Math.min(t.scrollHeight + 2, Math.round(innerHeight * 0.38)) + 'px';
 }
-const ore = (minuti) => { const m = Math.round(minuti); return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m} min`; };
 const num = (x) => String(x).replace('.', ','); // 2.5 -> «2,5»
 const orario = (iso) => new Date(iso).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
 

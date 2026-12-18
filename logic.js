@@ -12,6 +12,7 @@ const TITOLI = [[0, 'Matricola'], [10, 'Studente'], [20, 'Specialista'], [27, 'V
 const ATTESA_MS = 30000; // le modifiche partono dopo 30 secondi e si annullano
 const SOGLIA_SERIE = 60; // minuti in un giorno per entrare nella serie
 const MAX_ORE_SENZA_CONFERMA = 12;
+const SOGLIA_SESSIONE_MIN = 29; // due blocchi dello stesso corso con meno di 29 minuti in mezzo sono la stessa sessione (anche in grafici/dati.py)
 
 const due = (n) => String(Math.floor(Math.abs(n))).padStart(2, '0');
 const giornoLocale = (d) => `${d.getFullYear()}-${due(d.getMonth() + 1)}-${due(d.getDate())}`;
@@ -46,22 +47,30 @@ function istante(ms) {
 // Le date con l'ora arrivano da Notion anche in UTC: contano giorno e ora del telefono.
 const giornoDi = (quando) => (quando.length > 10 ? giornoLocale(new Date(quando)) : quando);
 
-// I capitoli si contano a mezzi, le altre unità a interi: il calcolo lavora in «passi» interi e poi torna nell'unità vera.
-const passoDi = (unita) => (unita === 'Capitoli' ? 0.5 : 1);
-// Il primo numero di un intervallo: pagina 1 se hai fatto 0 pagine, ma «0» capitoli se ne hai fatti 0 (è un punto di arrivo, non un elemento).
-const dopo = (svolto, passo) => (passo === 1 ? svolto + 1 : svolto);
+// Il passo è la più piccola quota di un giorno; il tipo dice come si leggono i numeri: un «elemento» si conta (pagine 3-4), un «arrivo» è il punto
+// a cui si arriva (capitoli fino a 2,5). Il calcolo lavora in «passi» interi e poi torna nell'unità vera.
+const UNITA = {
+  Pagine: { passo: 0.5, tipo: 'arrivo' }, Esercizi: { passo: 0.5, tipo: 'arrivo' },
+  Documenti: { passo: 0.25, tipo: 'arrivo' }, Capitoli: { passo: 0.25, tipo: 'arrivo' },
+};
+const unitaDi = (unita) => UNITA[unita] || { passo: 1, tipo: 'arrivo' };
+const passoDi = (unita) => unitaDi(unita).passo;
+// Il primo numero di un intervallo: la pagina in cui sei (dopo 2,5 pagine, la 3; dopo 3, la 4); per i capitoli è il punto in cui sei, 2,5 (un punto di arrivo, non un elemento).
+const dopo = (svolto, unita) => (unitaDi(unita).tipo === 'elemento' ? Math.floor(svolto) + 1 : svolto);
 
 // Quanto resta da fare oggi per un piano: il lavoro che resta diviso per i giorni che restano (oggi compreso), per eccesso.
-function quotaOggi({ svolto, totale, scadenza, oggi, passo = 1 }) {
+function quotaOggi({ svolto, totale, scadenza, oggi, unita }) {
+  const passo = passoDi(unita);
   const restano = totale - svolto;
   if (restano <= 0) return null;
   const giorni = scadenza && scadenza > oggi ? giorniTra(oggi, scadenza) + 1 : 1;
-  return { da: dopo(svolto, passo), a: svolto + Math.ceil(Math.round(restano / passo) / giorni) * passo, restano, giorni };
+  return { da: dopo(svolto, unita), a: svolto + Math.ceil(Math.round(restano / passo) / giorni) * passo, restano, giorni };
 }
 
 // Il piano giorno per giorno: il lavoro che resta diviso per i giorni che restano (oggi e scadenza compresi), per eccesso.
 // `giorni` sono i giorni cambiati a mano ({data: quanto}): restano come sono e gli altri si ricalcolano. Senza scadenza è tutto oggi.
-function pianoGiorni({ svolto, totale, scadenza, oggi, giorni = {}, passo = 1 }) {
+function pianoGiorni({ svolto, totale, scadenza, oggi, giorni = {}, unita }) {
+  const { passo, tipo } = unitaDi(unita);
   const passi = (x) => Math.round(x / passo);
   const fissiMano = Object.fromEntries(Object.entries(giorni).map(([g, n]) => [g, passi(n)]));
   let resto = passi(totale) - passi(svolto);
@@ -78,13 +87,14 @@ function pianoGiorni({ svolto, totale, scadenza, oggi, giorni = {}, passo = 1 })
     da += n; resto -= n;
   }
   if (resto > 0) { const u = fuori[fuori.length - 1]; u.a += resto; u.n += resto; } // i giorni cambiati a mano non bastano: il resto va all'ultimo
-  return fuori.map((g) => ({ ...g, da: passo === 1 ? g.da : (g.da - 1) * passo, a: g.a * passo, n: g.n * passo }));
+  // `prima` è dove eri prima di quel giorno; `da` è il primo numero dell'intervallo.
+  return fuori.map((g) => { const prima = (g.da - 1) * passo; return { ...g, prima, da: dopo(prima, unita), a: g.a * passo, n: g.n * passo }; });
 }
 
 // Il piano di oggi: parte dal segnalibro del mattino (`base`, salvata dall'app) così spuntare una voce non sposta le altre. Il giorno dopo riparte.
 function pianoDelGiorno(task, oggi, base) {
   if (!base || base.giorno !== oggi) base = { giorno: oggi, svolto: task.svolto };
-  const giorni = pianoGiorni({ svolto: base.svolto, totale: task.totale, scadenza: task.quando ? giornoDi(task.quando) : '', oggi, giorni: task.giorni || {}, passo: passoDi(task.unita) })
+  const giorni = pianoGiorni({ svolto: base.svolto, totale: task.totale, scadenza: task.quando ? giornoDi(task.quando) : '', oggi, giorni: task.giorni || {}, unita: task.unita })
     .map((g) => ({ ...g, fatta: g.n > 0 && task.svolto >= g.a }));
   return { base, giorni };
 }
@@ -93,7 +103,7 @@ function quotaDelGiorno(task, oggi, base) {
   const { base: b, giorni } = pianoDelGiorno(task, oggi, base);
   const g = giorni[0];
   if (!g || g.n === 0 || g.fatta) return { quota: null, base: b };
-  return { quota: { da: Math.max(g.da, dopo(task.svolto, passoDi(task.unita))), a: g.a, restano: g.a - task.svolto }, base: b };
+  return { quota: { da: Math.max(g.da, dopo(task.svolto, task.unita)), a: g.a, restano: g.a - task.svolto }, base: b };
 }
 
 function livelloDa(minuti) {
@@ -139,6 +149,30 @@ function validaSessione({ inizio, fine, pausa }, esistenti, adesso, { conferma =
   if ((b - a) / 3600000 > MAX_ORE_SENZA_CONFERMA && !conferma) return { ok: false, serveConferma: true, errore: 'conferma' };
   return { ok: true, minuti: Math.max(0, Math.round(((b - a) / 60000 - pausa) * 100) / 100) };
 }
+
+// Le righe del Logbook sono blocchi di studio; la sessione è un gruppo di blocchi dello stesso corso a meno di 29 minuti l'uno dall'altro.
+// Un blocco senza ora di fine («solo giorno») è una sessione da solo. L'id della sessione è quello del suo primo blocco; i minuti sono la somma dei blocchi.
+function raggruppaSessioni(blocchi) {
+  const perCorso = {};
+  blocchi.forEach((b) => (perCorso[b.corsoId] ||= []).push(b));
+  const fuori = [];
+  Object.values(perCorso).forEach((lista) => {
+    let corrente = null;
+    lista.slice().sort((x, y) => (x.inizio < y.inizio ? -1 : x.inizio > y.inizio ? 1 : 0)).forEach((b) => {
+      const unisce = corrente && corrente.fine && b.fine && (new Date(b.inizio) - new Date(corrente.fine)) / 60000 < SOGLIA_SESSIONE_MIN;
+      if (unisce) { corrente.fine = b.fine > corrente.fine ? b.fine : corrente.fine; corrente.minuti = Math.round((corrente.minuti + b.minuti) * 100) / 100; corrente.blocchi.push(b); return; }
+      corrente = { id: b.id, corsoId: b.corsoId, corso: b.corso, inizio: b.inizio, fine: b.fine, minuti: b.minuti, blocchi: [b] };
+      fuori.push(corrente);
+    });
+  });
+  return fuori.sort((x, y) => (x.inizio < y.inizio ? -1 : x.inizio > y.inizio ? 1 : 0));
+}
+
+// «9h 20min», «2h», «45min».
+const ore = (minuti) => { const m = Math.round(minuti); return m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}min` : ''}` : `${m}min`; };
+
+// Giallo fino a un'ora, arancione sopra l'ora, rosso sopra le tre ore.
+const coloreOre = (minuti) => (minuti > 180 ? 'rosso' : minuti > 60 ? 'arancio' : 'giallo');
 
 // Il testo della pillola di una voce: giorno (oggi, domani, ieri, gio 17) e, se c'è l'ora, anche quella. Come in Nodino.
 function pillolaQuando(quando, oggi, ora) {
@@ -186,6 +220,32 @@ function timerConcludi(timer, adesso) {
   return { inizio: istante(timer.inizio), fine: istante(adesso), pausaMin: Math.round(c.pausaMs / 600) / 100, minuti: Math.round(c.studioMs / 600) / 100 };
 }
 
+// I blocchi di studio di un timer: uno per ogni periodo di studio (a 25+5, ogni 25 minuti); la pausa del ciclo e le pause a mano sono lo spazio tra due blocchi.
+// Un timer fermo finisce dove si era fermato. Un blocco sotto il minuto non si salva.
+function timerBlocchi(timer, adesso) {
+  const ultima = timer.pause[timer.pause.length - 1];
+  if (ultima && ultima.a === null) { adesso = ultima.da; timer = { ...timer, pause: timer.pause.slice(0, -1) }; }
+  const tratti = [];
+  let da = timer.inizio;
+  timer.pause.slice().sort((x, y) => x.da - y.da).forEach((p) => { if (p.da > da) tratti.push([da, p.da]); da = Math.max(da, p.a); });
+  if (adesso > da) tratti.push([da, adesso]);
+  const ciclo = MODALITA[timer.modalita];
+  const blocchi = [];
+  let attivo = 0;
+  tratti.forEach(([a, b]) => {
+    if (!ciclo) { blocchi.push([a, b]); return; }
+    const [studio, pausa] = [ciclo[0] * 60000, ciclo[1] * 60000];
+    let t = a;
+    while (t < b) {
+      const pos = attivo % (studio + pausa);
+      const fine = Math.min(b, t + (pos < studio ? studio : studio + pausa) - pos);
+      if (pos < studio) blocchi.push([t, fine]);
+      attivo += fine - t; t = fine;
+    }
+  });
+  return blocchi.filter(([a, b]) => b - a >= 60000).map(([a, b]) => ({ inizio: istante(a), fine: istante(b), minuti: Math.round((b - a) / 600) / 100 }));
+}
+
 // A che ora ricontrollare il telefono: 30 secondi prima della fine della fase. Senza fine (libero, fermo, ultimi 30 secondi) niente.
 function ricontrolla(timer, adesso) {
   const c = timerCalcola(timer, adesso);
@@ -204,11 +264,13 @@ class Coda {
     return voce;
   }
 
+  // Annulla l'ultimo gesto: più operazioni dello stesso gesto (stesso `gruppo`, per esempio eliminare una sessione di più blocchi) si annullano insieme.
   annullaUltimo() {
-    const i = this.voci.map((v) => v.id).lastIndexOf(this.voci.at(-1)?.id);
-    if (i < 0) return null;
-    const [voce] = this.voci.splice(i, 1);
-    this.storico = this.storico.filter((v) => v !== voce);
+    const voce = this.voci.at(-1);
+    if (!voce) return null;
+    const tolte = voce.gruppo ? this.voci.filter((v) => v.gruppo === voce.gruppo) : [voce];
+    this.voci = this.voci.filter((v) => !tolte.includes(v));
+    this.storico = this.storico.filter((v) => !tolte.includes(v));
     return voce;
   }
 
@@ -250,8 +312,15 @@ function applicaOperazioni(stato, ops) {
     } else if (azione === 'corsoStato') Object.assign(s.corsi.find((x) => x.id === c.corsoId) || {}, { stato: c.fatto ? 'Fatto' : 'Studio in corso', ...(c.fatto ? { voto: c.voto || null, lode: !!c.lode } : {}) });
     else if (azione === 'corsiOrdine') c.ordine.forEach((id, i) => { const k = s.corsi.find((x) => x.id === id); if (k) k.n = i + 1; });
     else if (azione === 'sessioneElimina') s.sessioni = s.sessioni.filter((x) => x.id !== c.id);
-    else if (azione === 'sessioneModifica') Object.assign(s.sessioni.find((x) => x.id === c.id) || {}, { inizio: c.inizio, fine: c.fine });
-    else if (azione === 'sessioneCrea') {
+    else if (azione === 'sessioneModifica') {
+      const x = s.sessioni.find((y) => y.id === c.id);
+      if (x) Object.assign(x, { inizio: c.inizio, fine: c.fine, minuti: Math.max(0, Math.round(((new Date(c.fine) - new Date(c.inizio)) / 60000 - (x.pausa || 0)) * 100) / 100) });
+    }
+    else if (azione === 'sessioneCreaBlocchi') {
+      const corso = s.corsi.find((x) => x.id === c.corsoId);
+      c.blocchi.forEach((b) => s.sessioni.push({ id: b.id, corsoId: c.corsoId, corso: corso ? corso.nome || '' : '', inizio: b.inizio, fine: b.fine, pausa: 0, origine: c.origine,
+        minuti: Math.max(0, Math.round((new Date(b.fine) - new Date(b.inizio)) / 600) / 100) }));
+    } else if (azione === 'sessioneCrea') {
       const corso = s.corsi.find((x) => x.id === c.corsoId);
       s.sessioni.push({ id: c.id, corsoId: c.corsoId, corso: corso ? corso.nome || '' : '', inizio: c.inizio, fine: c.fine, pausa: c.pausa, origine: c.origine,
         minuti: Math.max(0, Math.round(((new Date(c.fine) - new Date(c.inizio)) / 60000 - c.pausa) * 100) / 100) });
@@ -266,7 +335,7 @@ const nuovoId = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? cryp
 
 if (typeof module !== 'undefined') {
   module.exports = {
-    CATEGORIE, FASCE, MODALITA, ATTESA_MS, passoDi, pianoGiorni, pianoDelGiorno, quotaDelGiorno, giornoLocale, piuGiorni, quandoDa, istante, giornoDi, quotaOggi, ORE_PER_LIVELLO, livelloDa, giocatore,
+    CATEGORIE, FASCE, MODALITA, ATTESA_MS, passoDi, unitaDi, dopo, raggruppaSessioni, timerBlocchi, coloreOre, ore, SOGLIA_SESSIONE_MIN, pianoGiorni, pianoDelGiorno, quotaDelGiorno, giornoLocale, piuGiorni, quandoDa, istante, giornoDi, quotaOggi, ORE_PER_LIVELLO, livelloDa, giocatore,
     minutiNelGiorno, validaSessione, applicaOperazioni, gruppiUrgenza, pillolaQuando, timerCalcola, timerConcludi, ricontrolla, Coda, nuovoId,
   };
 }
