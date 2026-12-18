@@ -7,9 +7,11 @@ function disegnaGrafici() {
   const blocchi = (pieni, tot, cls = '') => h('div', { class: cls }, Array.from({ length: tot }, (_, i) => h('i', { class: i < pieni ? 'p' : '' })));
   const oreCat = (grafici && grafici.stato && grafici.stato.ore_categoria) || {};
   const attr = Object.keys(COLORE_CAT).map((nome) => {
-    const l = livelloDa((oreCat[nome] || 0) * 60);
-    return h('div', {}, h('i', { class: 'area', style: `background:var(${COLORE_CAT[nome]})` }), nome, h('em', { style: `color:var(${COLORE_CAT[nome]})` }, `LV ${l.livello}`),
-      h('span', { class: 'mini', style: `--c:var(${COLORE_CAT[nome]})` }, Array.from({ length: 6 }, (_, i) => h('i', { class: i < Math.round(l.progresso * 6) ? 'p' : '' }))));
+    const min = (oreCat[nome] || 0) * 60, l = livelloDa(min);
+    const mancano = Math.ceil((60 * ORE_PER_LIVELLO * (l.livello + 1) ** 2 - min) / 60); // ore al prossimo livello della categoria
+    return h('div', { title: `Mancano ${mancano} ore al livello ${l.livello + 1} di ${nome}` }, h('i', { class: 'area', style: `background:var(${COLORE_CAT[nome]})` }), nome, h('em', { style: `color:var(${COLORE_CAT[nome]})` }, `LV ${l.livello}`),
+      h('span', { class: 'mini', style: `--c:var(${COLORE_CAT[nome]})` }, Array.from({ length: 6 }, (_, i) => h('i', { class: i < Math.round(l.progresso * 6) ? 'p' : '' }))),
+      h('small', { class: 'manca' }, `-${mancano} h`));
   });
   const oggiMin = minutiDiOggi();
   const totaleOre = grafici && grafici.stato ? Math.round((grafici.stato.minuti_fino_a_ieri + oggiMin) / 60) : 0;
