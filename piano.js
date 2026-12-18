@@ -111,8 +111,13 @@ function disegnaPiano(s) {
           const n = Math.round(Math.round(Number(punto.value) / passoDi(t.unita)) * passoDi(t.unita) * 100) / 100;
           if (punto.value === '' || n < 0 || n > t.totale) return mostraErrore(`Scegli un numero da 0 a ${num(t.totale)}.`);
           mostraErrore('');
-          const q = carica('quote', {}); delete q[t.id]; salva('quote', q); // il piano riparte da qui, anche quello di oggi
-          accoda('segnalibro', { id: t.id, svolto: n }, `A che punto sei: ${t.titolo}, ${unita} fino a ${num(n)}`);
+          const gruppo = nuovoId();
+          const oggiPrimo = giorni[0] && giorni[0].giorno === s.oggi ? giorni[0] : null;
+          if (oggiPrimo && oggiPrimo.n > 0 && t.svolto >= oggiPrimo.a && n >= base.svolto) {
+            // oggi hai già studiato: la voce di oggi resta com'è (fino a dove sei ora) e si ricalcolano solo i giorni dopo
+            accoda('pianoGiorni', { id: t.id, giorni: { ...(t.giorni || {}), [s.oggi]: Math.round((n - base.svolto) * 100) / 100 } }, `Oggi resta fatto: ${t.titolo}`, gruppo);
+          } else { const q = carica('quote', {}); delete q[t.id]; salva('quote', q); } // altrimenti il piano riparte da qui, anche oggi
+          accoda('segnalibro', { id: t.id, svolto: n }, `A che punto sei: ${t.titolo}, ${unita} fino a ${num(n)}`, gruppo);
         } }, 'Cambia'))),
       h('div', { class: 'data-form', style: 'flex:1 1 190px;min-width:0' }, h('h2', { style: 'margin:0 0 8px;font-size:14px;color:var(--corsi)' }, 'Scadenza del piano'),
         h('div', { class: 'scelta', style: 'margin-top:0' }, scad, h('button', { type: 'button', class: 'grande', style: 'min-height:44px;font-size:15px;margin:0;width:auto;flex:none;padding:0 14px', onclick: () => {

@@ -51,7 +51,7 @@ const giornoDi = (quando) => (quando.length > 10 ? giornoLocale(new Date(quando)
 // a cui si arriva (capitoli fino a 2,5). Il calcolo lavora in «passi» interi e poi torna nell'unità vera.
 const UNITA = {
   Pagine: { passo: 0.5, tipo: 'arrivo' }, Esercizi: { passo: 0.5, tipo: 'arrivo' },
-  Documenti: { passo: 0.25, tipo: 'arrivo' }, Capitoli: { passo: 0.25, tipo: 'arrivo' },
+  Documenti: { passo: 0.5, tipo: 'arrivo' }, Capitoli: { passo: 0.5, tipo: 'arrivo' },
 };
 const unitaDi = (unita) => UNITA[unita] || { passo: 1, tipo: 'arrivo' };
 const passoDi = (unita) => unitaDi(unita).passo;

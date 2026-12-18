@@ -162,7 +162,7 @@ function iniziaOggi() {
   // piano di studio
   const pTitolo = h('input', { id: 'p-titolo', placeholder: 'Che cosa studi', maxlength: 200, 'aria-label': 'Che cosa studi' });
   const pCorso = h('select', { id: 'p-corso', 'aria-label': 'Corso' });
-  const campo = (nome, id, valore) => h('label', { class: 'cam' }, nome, h('input', { type: 'number', id, min: 0, step: 0.25, value: valore })); // i quarti e i mezzi dipendono dall'unità: li controlla calcola()
+  const campo = (nome, id, valore) => h('label', { class: 'cam' }, nome, h('input', { type: 'number', id, min: 0, step: 0.5, value: valore })); // mezzi per tutte le unità: li controlla calcola()
   const pDa = campo('Da', 'p-da', 1), pA = campo('Fino a', 'p-a', ''), pSei = campo('Sei a', 'p-sei', '');
   const pScad = h('input', { type: 'date', id: 'p-scad', 'aria-label': 'Un\'altra data', hidden: true });
   const quota = h('div', { class: 'quota', role: 'status', hidden: true });
@@ -198,7 +198,7 @@ function iniziaOggi() {
       const { totale, svolto, scadenza, passo } = calcola();
       if (!pTitolo.value.trim()) return mostraErrore('Scrivi che cosa studi.');
       if (!pCorso.value) return mostraErrore('Scegli il corso.');
-      if (Math.round(totale / passo) !== totale / passo || Math.round(svolto / passo) !== svolto / passo) return mostraErrore(`Per ${fo.unita.toLowerCase()} servono numeri ${passo === 1 ? 'interi' : passo === 0.5 ? 'interi o con mezzo (2,5)' : 'multipli di un quarto (2,25)'}.`);
+      if (Math.round(totale / passo) !== totale / passo || Math.round(svolto / passo) !== svolto / passo) return mostraErrore(`Per ${fo.unita.toLowerCase()} servono numeri ${passo === 1 ? 'interi' : 'interi o con mezzo (2,5)'}.`);
       if (!(totale > 0) || svolto >= totale) return mostraErrore('Controlla i numeri: il lavoro da fare deve essere più grande del punto a cui sei.');
       mostraErrore('');
       accoda('pianoCrea', { id: nuovoId(), titolo: pTitolo.value.trim(), corsoId: pCorso.value, unita: fo.unita, totale, svolto, scadenza: pScad.hidden ? '' : scadenza }, `Piano: ${pTitolo.value.trim()}`);
