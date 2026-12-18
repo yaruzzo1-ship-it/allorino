@@ -52,7 +52,7 @@ function riga(v, gruppo, oggi) {
     if (v.tipo === 'task') accoda('taskSpunta', { id: v.id, fatto: true }, `Spuntato: ${v.titolo}`);
     else accoda('segnalibro', { id: v.task.id, svolto: v.quota.a }, `Segnalibro: ${v.task.titolo}`);
   };
-  const modifica = () => (v.tipo === 'quota' ? apriSegnalibro(v.task) : apriModifica({ id: v.id, azione: v.tipo === 'task' ? 'taskModifica' : null, titolo: v.titolo, quando: v.quando, nota: v.nota, elimina: v.tipo === 'task' }));
+  const modifica = () => (v.tipo === 'quota' ? vaiAlPiano(v.task.id) : apriModifica({ id: v.id, azione: v.tipo === 'task' ? 'taskModifica' : null, titolo: v.titolo, quando: v.quando, nota: v.nota, elimina: v.tipo === 'task' }));
   const pill = h('span', { class: `sc ${GRUPPI.find((x) => x[0] === gruppo)[2]}` }, pillola(v, oggi));
   if (v.tipo === 'esame') { // evento: senza spunta, non si modifica da qui
     return h('li', { class: 'esame' }, h('span', { class: 'tondo' }),
@@ -94,15 +94,8 @@ function apriModifica({ id, azione, titolo, quando, nota = '', elimina }) {
   adattaNota(n);
 }
 
-function apriSegnalibro(task) {
-  const d = h('dialog', { id: 'modifica' });
-  const n = h('input', { type: 'number', value: task.svolto, min: 0, max: task.totale, step: passoDi(task.unita), 'aria-label': 'A che punto sei' });
-  const chiudi = () => { d.close(); d.remove(); };
-  d.append(h('form', { onsubmit: (e) => e.preventDefault() }, h('label', {}, `${task.titolo}: a che punto sei (di ${num(task.totale)})`, n),
-    h('div', { class: 'scelta' }, h('button', { type: 'button', class: 'grande', style: 'margin:0;min-height:44px', onclick: () => { accoda('segnalibro', { id: task.id, svolto: Number(n.value) }, `Segnalibro: ${task.titolo}`); chiudi(); } }, 'Salva'),
-      h('button', { type: 'button', onclick: chiudi }, 'Chiudi'))));
-  apriFinestra(d);
-}
+// Una voce di piano in «Da fare» porta alla pagina completa del piano, la stessa che si apre da Corsi.
+function vaiAlPiano(id) { apriPiano(id); mostra('corsi'); }
 
 // «Ultime modifiche» in fondo alla pagina, con un solo «Annulla ultimo».
 function disegnaUltime(radice) {

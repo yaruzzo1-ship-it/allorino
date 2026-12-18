@@ -14,6 +14,14 @@ function disegnaGrafici() {
       h('small', { class: 'manca' }, `-${mancano} h`));
   });
   const oggiMin = minutiDiOggi();
+  const v = vista(), perGiorno = (grafici && grafici.stato && grafici.stato.minuti_per_giorno) || {};
+  const settimana = v ? minutiDal(lunediDi(v.oggi), v.oggi, v.sessioni, perGiorno) : 0, mese = v ? minutiDal(primoDelMese(v.oggi), v.oggi, v.sessioni, perGiorno) : 0;
+  // un insieme di grafici alla volta: «Magistrale» (solo i corsi della magistrale) o «In tutto» (tutti i dati); così si caricano meno immagini
+  const insieme = carica('insieme', 'Magistrale');
+  const didascalie = (grafici && grafici.didascalie) || [];
+  const mostrati = grafici ? grafici.immagini.map((src, i) => ({ src, nome: didascalie[i] || '' })).filter((x) => !didascalie.some(Boolean) || x.nome.startsWith(insieme + ':')) : [];
+  const pulsanti = h('div', { class: 'insiemi', role: 'group', 'aria-label': 'Quali grafici vedere' }, ['Magistrale', 'In tutto'].map((nome) => h('button', { type: 'button', 'aria-pressed': nome === insieme,
+    onclick: () => { salva('insieme', nome); disegnaGrafici(); } }, nome)));
   const totaleOre = grafici && grafici.stato ? Math.round((grafici.stato.minuti_fino_a_ieri + oggiMin) / 60) : 0;
   radice.replaceChildren(
     h('div', { class: 'hud' },
@@ -21,13 +29,15 @@ function disegnaGrafici() {
         h('div', { class: 'medaglia' }, icona('<svg aria-hidden="true"><use href="#esa"/></svg>'), h('b', {}, g.livello)),
         h('div', {}, h('div', { class: 'titolo' }, g.titolo),
           h('div', { class: 'sotto' }, h('span', { class: 'px' }, `${totaleOre} ore`), ' di studio in tutto'),
-          h('div', { class: 'sotto' }, 'Oggi ', h('span', { class: 'px' }, ore(oggiMin))))),
+          h('div', { class: 'sotto tempi' }, h('span', {}, 'Oggi ', h('b', { class: 'px' }, ore(oggiMin))), h('span', {}, 'Questa settimana ', h('b', { class: 'px' }, ore(settimana))),
+            h('span', {}, 'Questo mese ', h('b', { class: 'px' }, ore(mese)))))),
       blocchi(Math.round(g.progresso * 24), 24, 'xp'),
       h('div', { class: 'xpnum' }, h('span', {}, `XP ${g.xp} su ${g.xpProssimo}`), h('span', {}, `Mancano ${Math.max(0, Math.ceil((g.xpProssimo - g.xp) / 60))} ore al livello ${g.livello + 1}`)),
       h('div', { class: 'serie' }, icona('<svg aria-hidden="true"><use href="#fiamma"/></svg>'), h('b', {}, g.serie), h('span', {}, 'giorni di fila', h('br'), `record ${g.record}`)),
       h('div', { class: 'attr' }, attr)),
+    pulsanti,
     grafici && grafici.immagini.length
-      ? h('div', {}, grafici.immagini.map((src, i) => h('img', { class: 'grafico', src, alt: `Grafico ${i + 1}`, tabindex: 0, onclick: () => ingrandisci(src) })),
+      ? h('div', {}, mostrati.map((x, i) => h('img', { class: 'grafico', src: x.src, alt: x.nome || `Grafico ${i + 1}`, loading: 'lazy', decoding: 'async', tabindex: 0, onclick: () => ingrandisci(x.src) })),
         h('p', { class: 'tenue', style: 'margin:8px 2px' }, `Aggiornati il ${grafici.aggiornati}`),
         h('p', { class: 'nota-g' }, 'La linea tratto-puntata indica che da quel giorno sono tornato a stare attento al timer di studio.'))
       : h('p', { class: 'vuoto' }, grafici && grafici.stato ? 'Non ci sono ancora grafici.' : 'I grafici arrivano dopo il primo aggiornamento.'));

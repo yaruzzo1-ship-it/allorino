@@ -10,7 +10,7 @@ const MODALITA = { '25+5': [25, 5], '40+10': [40, 10], '60+10': [60, 10], libero
 const ORE_PER_LIVELLO = 4;
 const TITOLI = [[0, 'Matricola'], [10, 'Studente'], [20, 'Specialista'], [27, 'Veterano'], [32, 'Maestro'], [36, 'Leggenda']];
 const ATTESA_MS = 30000; // le modifiche partono dopo 30 secondi e si annullano
-const SOGLIA_SERIE = 60; // minuti in un giorno per entrare nella serie
+const SOGLIA_SERIE = 20; // minuti in un giorno per entrare nella serie (anche in grafici/dati.py)
 const MAX_ORE_SENZA_CONFERMA = 12;
 const SOGLIA_SESSIONE_MIN = 29; // due blocchi dello stesso corso con meno di 29 minuti in mezzo sono la stessa sessione (anche in grafici/dati.py)
 
@@ -170,6 +170,20 @@ function raggruppaSessioni(blocchi) {
 
 // «9h 20min», «2h», «45min».
 const ore = (minuti) => { const m = Math.round(minuti); return m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}min` : ''}` : `${m}min`; };
+
+// Il lunedì della settimana di un giorno, e il primo del mese.
+const lunediDi = (g) => piuGiorni(g, -((new Date(g + 'T12:00:00').getDay() + 6) % 7));
+const primoDelMese = (g) => g.slice(0, 8) + '01';
+
+// Minuti di studio dal giorno `da` a oggi compreso. Gli ultimi 8 giorni vengono dalle sessioni che l'app ha (sempre fresche),
+// i più vecchi da `perGiorno` (il job dei grafici, aggiornato qualche volta al giorno).
+function minutiDal(da, oggi, sessioni, perGiorno = {}) {
+  let tot = 0;
+  for (let g = da; g <= oggi; g = piuGiorni(g, 1)) {
+    tot += giorniTra(g, oggi) <= 7 ? sessioni.reduce((n, x) => n + minutiNelGiorno(x, g), 0) : (perGiorno[g] || 0);
+  }
+  return tot;
+}
 
 // Giallo fino a un'ora, arancione sopra l'ora, rosso sopra le tre ore.
 const coloreOre = (minuti) => (minuti > 180 ? 'rosso' : minuti > 60 ? 'arancio' : 'giallo');
@@ -335,7 +349,7 @@ const nuovoId = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? cryp
 
 if (typeof module !== 'undefined') {
   module.exports = {
-    CATEGORIE, FASCE, MODALITA, ATTESA_MS, passoDi, unitaDi, dopo, raggruppaSessioni, timerBlocchi, coloreOre, ore, SOGLIA_SESSIONE_MIN, pianoGiorni, pianoDelGiorno, quotaDelGiorno, giornoLocale, piuGiorni, quandoDa, istante, giornoDi, quotaOggi, ORE_PER_LIVELLO, livelloDa, giocatore,
+    CATEGORIE, FASCE, MODALITA, ATTESA_MS, passoDi, unitaDi, dopo, raggruppaSessioni, lunediDi, primoDelMese, minutiDal, timerBlocchi, coloreOre, ore, SOGLIA_SESSIONE_MIN, pianoGiorni, pianoDelGiorno, quotaDelGiorno, giornoLocale, piuGiorni, quandoDa, istante, giornoDi, quotaOggi, ORE_PER_LIVELLO, livelloDa, giocatore,
     minutiNelGiorno, validaSessione, applicaOperazioni, gruppiUrgenza, pillolaQuando, timerCalcola, timerConcludi, ricontrolla, Coda, nuovoId,
   };
 }

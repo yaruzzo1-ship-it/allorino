@@ -216,6 +216,12 @@
   .attr .mini { display: flex; gap: 2px; }
   .attr .mini i { flex: 1; height: 8px; background: #2e2c28; border-radius: 1px; }
   .attr .mini i.p { background: var(--c); }
+  .hud .tempi { display: flex; flex-wrap: wrap; gap: 2px 12px; }
+  .hud .tempi .px { color: var(--oro); font-size: 15px; }
+  .insiemi { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+  .insiemi button { min-height: 50px; border-radius: 12px; border: 2px solid var(--oro); background: transparent; color: var(--oro); font: 700 18px/1 var(--gioco); letter-spacing: .02em; box-shadow: 0 3px 0 color-mix(in srgb, var(--oro) 55%, #000); transition: transform .08s, box-shadow .08s; }
+  .insiemi button[aria-pressed="true"] { background: var(--oro); color: var(--inchiostro); box-shadow: 0 3px 0 #9a6f0f; }
+  .insiemi button:active { transform: translateY(2px); box-shadow: 0 1px 0 #9a6f0f; }
   .grafico { display: block; width: 100%; height: auto; border-radius: 10px; margin-top: 12px; border: 1px solid #2a2927; }
   .nota-g { font-size: 12px; color: var(--tenue); margin: 6px 2px 0; }
 
