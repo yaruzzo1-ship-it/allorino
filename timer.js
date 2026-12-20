@@ -1,6 +1,7 @@
 // Schermata Timer: pomodoro o libero, minuti registrati di oggi (modificabili) e «Aggiungi una sessione».
 let timer = carica('timer', null); // { corso, modalita, inizio, pause }: conta anche con l'app chiusa, perché si calcola dagli istanti
 let modalitaScelta = carica('modalita', '25+5');
+if (!MODALITA_TASTI.includes(modalitaScelta)) modalitaScelta = modalitaScelta === '40+10' ? '40+5+40+10' : '25+5'; // il tasto «40+10» di prima ora è il ciclo a quattro fasi
 let modificaAperta = '';
 // Qui i tempi sono sempre in minuti (121 min, 24 min): si leggono in colonna.
 const minuti = (m) => `${Math.round(m)} min`;
@@ -49,7 +50,7 @@ function aggiornaCifre() {
   $('t-salta').disabled = c.manuale;
   $('t-salta-dove').textContent = c.fase === 'studio' ? 'alla pausa' : 'allo studio';
   $('t-cifre').textContent = c.restanoMs === null ? mmss(c.studioMs) : mmss(c.restanoMs);
-  const lunghezza = ciclo ? (c.fase === 'studio' ? ciclo[0] : ciclo[1]) * 60000 : 3600000;
+  const lunghezza = ciclo ? c.faseMs : 3600000;
   const dentro = c.restanoMs === null ? c.studioMs % 3600000 : lunghezza - c.restanoMs;
   $('t-barra').childNodes.forEach((i, k) => i.classList.toggle('p', k < Math.round((dentro / lunghezza) * 26)));
   const sessione = c.studioMs / 60000, oggi = oggiSuCorso(timer.corso) + sessione;
@@ -63,15 +64,18 @@ function aggiornaCifre() {
 
 function iniziaTimer() {
   const radice = $('s-timer');
-  // Ogni modalità col suo ciclo ha una torta (verde studio, rosso pausa); «Libero» non ha cicli e si vede diverso.
-  const modi = h('div', { class: 'scelta', role: 'group', 'aria-label': 'Modalità' }, Object.keys(MODALITA).map((m) => {
+  // Ogni modalità col suo ciclo ha una torta con uno spicchio per fase (verde studio, rosso pausa) e l'etichetta breve; «Libero» non ha cicli e si vede diverso.
+  const modi = h('div', { class: 'scelta', role: 'group', 'aria-label': 'Modalità' }, MODALITA_TASTI.map((m) => {
     const ciclo = MODALITA[m];
-    return h('button', { type: 'button', class: ciclo ? null : 'libero', 'aria-pressed': m === modalitaScelta, onclick: (e) => {
-      if (timer) return; // a timer avviato la modalità non cambia
-      modalitaScelta = m; salva('modalita', m);
-      modi.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b === e.currentTarget));
-    } }, ciclo ? h('i', { class: 'torta', 'aria-hidden': 'true', style: `--s:${Math.round(100 * ciclo[0] / (ciclo[0] + ciclo[1]))}%` }) : '∞ ',
-    ciclo ? `${ciclo[0]} + ${ciclo[1]}` : 'Libero');
+    return h('button', { type: 'button', class: ciclo ? null : 'libero', 'aria-pressed': m === modalitaScelta,
+      'aria-label': ciclo ? ciclo.map(([min, fase]) => `${min} minuti di ${fase}`).join(', ') : 'Libero, senza pause automatiche', onclick: (e) => {
+        if (timer) return; // a timer avviato la modalità non cambia
+        modalitaScelta = m; salva('modalita', m);
+        modi.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b === e.currentTarget));
+      } },
+    h('span', { class: 'modo' },
+      ciclo ? h('i', { class: 'torta', 'aria-hidden': 'true', style: `background:${tortaCiclo(ciclo)}` }) : h('b', { class: 'inf', 'aria-hidden': 'true' }, '∞'),
+      h('span', { class: ciclo && ciclo.length > 2 ? 'modo-t lungo' : 'modo-t' }, ciclo ? etichettaCiclo(ciclo) : 'Libero')));
   }));
   const barra = h('div', { class: 'barra', id: 't-barra', 'aria-hidden': 'true' }, Array.from({ length: 26 }, () => h('i')));
   // aggiungi una sessione
@@ -144,8 +148,10 @@ function rigaSessione(x, giorno, s) {
   if (!aperta) {
     return h('li', {},
       h('div', { class: 'voce' }, h('span', { class: 't' }, x.fine ? `Dalle ${orario(x.inizio)} alle ${orario(x.fine)}` : 'Solo il giorno'),
-        h('small', {}, nome, x.blocchi.length > 1 ? ` · ${x.blocchi.length} blocchi` : '')),
-      h('span', { class: 'minuti px' }, minuti(minutiSessioneNelGiorno(x, giorno))),
+        h('small', {}, nome)),
+      // un rettangolino per ogni blocco della sessione, accanto ai minuti: si vede quanti sono prima di aprire la modifica
+      h('span', { class: 'minuti px' }, h('span', { class: 'blocchetti', role: 'img', 'aria-label': x.blocchi.length === 1 ? '1 blocco' : `${x.blocchi.length} blocchi` }, x.blocchi.map(() => h('i'))),
+        minuti(minutiSessioneNelGiorno(x, giorno))),
       x.fine ? h('button', { type: 'button', class: 'mod icona-btn', 'aria-label': 'Modifica la sessione', onclick: () => { modificaAperta = x.id; disegnaTimer(); } }, icona(PENNA)) : null);
   }
   const rigaBlocco = (b) => {

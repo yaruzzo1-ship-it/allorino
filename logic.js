@@ -3,7 +3,16 @@
 // 2026-12-16 sono provati in tutti e tre i posti.
 const CATEGORIE = ['Matematica', 'Fisica classica', 'Fisica moderna', 'Astrofisica e cosmologia', 'Informatica', 'Tesi e tirocinio'];
 const FASCE = { Mattina: '09:00', Pomeriggio: '15:00', Tramonto: '18:00', Sera: '21:00' };
-const MODALITA = { '25+5': [25, 5], '40+10': [40, 10], '60+10': [60, 10], libero: null };
+// Un ciclo è una lista di fasi [minuti, 'studio' | 'pausa'] che si ripetono; «libero» non ha cicli.
+// «40+10» (una fase di studio e una di pausa) resta solo per i timer partiti prima del ciclo a quattro fasi: i tasti sono MODALITA_TASTI.
+const MODALITA = {
+  '25+5': [[25, 'studio'], [5, 'pausa']],
+  '40+5+40+10': [[40, 'studio'], [5, 'pausa'], [40, 'studio'], [10, 'pausa']],
+  '60+10': [[60, 'studio'], [10, 'pausa']],
+  '40+10': [[40, 'studio'], [10, 'pausa']],
+  libero: null,
+};
+const MODALITA_TASTI = ['25+5', '40+5+40+10', '60+10', 'libero'];
 // Livello N a ORE_PER_LIVELLO·N² ore (anche in grafici/dati.py). Tarato sul percorso vero: ~3000 ore a fine triennale (livello 27),
 // 3502 ore a dicembre 2026 con 2 corsi su 11 di magistrale (livello 29), ~5500 a fine magistrale con la tesi (livello 36-37).
 // I titoli seguono il percorso: Veterano alla laurea triennale, Maestro a metà magistrale, Leggenda alla fine.
@@ -215,30 +224,52 @@ function gruppiUrgenza(voci, oggi) {
 const saltiFinoA = (timer, adesso) => (timer.salti || []).filter((s) => s.t <= adesso);
 const somma = (lista) => lista.reduce((n, s) => n + s.ms, 0);
 
+const cicloMs = (ciclo) => ciclo.reduce((n, [m]) => n + m * 60000, 0);
+const studioDelCicloMs = (ciclo) => ciclo.filter(([, f]) => f === 'studio').reduce((n, [m]) => n + m * 60000, 0);
+
+// La fase del ciclo a `pos` millisecondi dal suo inizio: quale, quanto dura, quanto ne resta e quanto studio c'è stato fin lì.
+function faseA(ciclo, pos) {
+  let da = 0, studio = 0;
+  for (const [m, fase] of ciclo) {
+    const fine = da + m * 60000;
+    if (pos < fine) return { fase, faseMs: m * 60000, restanoMs: fine - pos, studioMs: studio + (fase === 'studio' ? pos - da : 0) };
+    if (fase === 'studio') studio += fine - da;
+    da = fine;
+  }
+}
+
 function timerCalcola(timer, adesso) {
   const manuale = timer.pause.reduce((t, p) => t + ((p.a ?? adesso) - p.da), 0);
   const inPausa = timer.pause.some((p) => p.a === null);
   const attivo = Math.max(0, adesso - timer.inizio - manuale);
   const ciclo = MODALITA[timer.modalita];
   if (!ciclo) return { fase: inPausa ? 'pausa' : 'studio', manuale: inPausa, restanoMs: null, studioMs: attivo, pausaMs: manuale };
-  const [studio, pausa] = [ciclo[0] * 60000, ciclo[1] * 60000];
+  const lunghezza = cicloMs(ciclo);
   const salti = saltiFinoA(timer, adesso);
   const virtuale = attivo + somma(salti); // il tempo come lo vedrebbe il ciclo, salti compresi
-  const pos = virtuale % (studio + pausa);
-  const studioMs = Math.floor(virtuale / (studio + pausa)) * studio + Math.min(pos, studio) - somma(salti.filter((s) => s.fase === 'studio'));
+  const pos = virtuale % lunghezza;
+  const f = faseA(ciclo, pos);
+  const studioMs = Math.floor(virtuale / lunghezza) * studioDelCicloMs(ciclo) + f.studioMs - somma(salti.filter((s) => s.fase === 'studio'));
   return {
-    fase: inPausa || pos >= studio ? 'pausa' : 'studio', manuale: inPausa, pos,
-    restanoMs: inPausa ? null : pos < studio ? studio - pos : studio + pausa - pos, studioMs, pausaMs: attivo - studioMs + manuale,
+    fase: inPausa || f.fase === 'pausa' ? 'pausa' : 'studio', manuale: inPausa, pos, faseMs: f.faseMs,
+    restanoMs: inPausa ? null : f.restanoMs, studioMs, pausaMs: attivo - studioMs + manuale,
   };
 }
 
-// Salta il resto della fase: lo studio porta alla pausa, la pausa allo studio. Libero e pausa a mano non si saltano.
+// Salta il resto della fase in corso, qualunque sia: si passa subito alla successiva. Libero e pausa a mano non si saltano.
 function timerSalta(timer, adesso) {
   const ciclo = MODALITA[timer.modalita];
   const c = timerCalcola(timer, adesso);
   if (!ciclo || c.manuale) return timer;
-  const ms = (c.fase === 'studio' ? ciclo[0] : ciclo[0] + ciclo[1]) * 60000 - c.pos;
-  return { ...timer, salti: [...(timer.salti || []), { t: adesso, ms, fase: c.fase }] };
+  return { ...timer, salti: [...(timer.salti || []), { t: adesso, ms: c.restanoMs, fase: c.fase }] };
+}
+
+// Il tasto di un ciclo: etichetta breve («25 + 5», «40·5·40·10») e torta con uno spicchio per fase, in ordine (verde studio, rosso pausa).
+const etichettaCiclo = (ciclo) => (ciclo.length === 2 ? `${ciclo[0][0]} + ${ciclo[1][0]}` : ciclo.map(([m]) => m).join('·'));
+function tortaCiclo(ciclo) {
+  const tot = ciclo.reduce((n, [m]) => n + m, 0);
+  let da = 0;
+  return `conic-gradient(${ciclo.map(([m, f]) => { const a = da; da += m; return `var(${f === 'studio' ? '--corsi' : '--rosso'}) ${(100 * a / tot).toFixed(2)}% ${(100 * da / tot).toFixed(2)}%`; }).join(', ')})`;
 }
 
 function timerConcludi(timer, adesso) {
@@ -249,7 +280,7 @@ function timerConcludi(timer, adesso) {
   return { inizio: istante(timer.inizio), fine: istante(adesso), pausaMin: Math.round(c.pausaMs / 600) / 100, minuti: Math.round(c.studioMs / 600) / 100 };
 }
 
-// I blocchi di studio di un timer: uno per ogni periodo di studio (a 25+5, ogni 25 minuti); la pausa del ciclo e le pause a mano sono lo spazio tra due blocchi.
+// I blocchi di studio di un timer: uno per ogni periodo di studio (a 25+5, ogni 25 minuti; a 40+5+40+10 due da 40 per ciclo); la pausa del ciclo e le pause a mano sono lo spazio tra due blocchi.
 // Un timer fermo finisce dove si era fermato. Un blocco sotto il minuto non si salva.
 function timerBlocchi(timer, adesso) {
   const ultima = timer.pause[timer.pause.length - 1];
@@ -264,13 +295,13 @@ function timerBlocchi(timer, adesso) {
   let attivo = 0, k = 0;
   tratti.forEach(([a, b]) => {
     if (!ciclo) { blocchi.push([a, b]); return; }
-    const [studio, pausa] = [ciclo[0] * 60000, ciclo[1] * 60000];
+    const lunghezza = cicloMs(ciclo);
     let t = a;
     while (t < b) {
       while (k < salti.length && salti[k].t <= t) attivo += salti[k++].ms; // il salto chiude la fase: il ciclo riparte da lì
-      const pos = attivo % (studio + pausa);
-      const fine = Math.min(k < salti.length ? salti[k].t : b, b, t + (pos < studio ? studio : studio + pausa) - pos);
-      if (pos < studio) blocchi.push([t, fine]);
+      const f = faseA(ciclo, attivo % lunghezza);
+      const fine = Math.min(k < salti.length ? salti[k].t : b, b, t + f.restanoMs);
+      if (f.fase === 'studio') blocchi.push([t, fine]);
       attivo += fine - t; t = fine;
     }
   });
@@ -366,7 +397,7 @@ const nuovoId = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? cryp
 
 if (typeof module !== 'undefined') {
   module.exports = {
-    CATEGORIE, FASCE, MODALITA, ATTESA_MS, passoDi, unitaDi, dopo, raggruppaSessioni, lunediDi, primoDelMese, minutiDal, timerBlocchi, coloreOre, ore, SOGLIA_SESSIONE_MIN, pianoGiorni, pianoDelGiorno, quotaDelGiorno, giornoLocale, piuGiorni, quandoDa, istante, giornoDi, quotaOggi, ORE_PER_LIVELLO, livelloDa, giocatore,
+    CATEGORIE, FASCE, MODALITA, MODALITA_TASTI, etichettaCiclo, tortaCiclo, ATTESA_MS, passoDi, unitaDi, dopo, raggruppaSessioni, lunediDi, primoDelMese, minutiDal, timerBlocchi, coloreOre, ore, SOGLIA_SESSIONE_MIN, pianoGiorni, pianoDelGiorno, quotaDelGiorno, giornoLocale, piuGiorni, quandoDa, istante, giornoDi, quotaOggi, ORE_PER_LIVELLO, livelloDa, giocatore,
     minutiNelGiorno, validaSessione, applicaOperazioni, gruppiUrgenza, pillolaQuando, timerCalcola, timerSalta, timerConcludi, ricontrolla, Coda, nuovoId,
   };
 }
