@@ -43,7 +43,11 @@ function aggiornaCifre() {
   if (!timer) return;
   const c = timerCalcola(timer, Date.now());
   const ciclo = MODALITA[timer.modalita];
+  $('t-vivo').dataset.fase = c.fase; // colore e simbolo (libro = studio, pausa) vengono da qui
   $('t-fase').textContent = c.manuale ? 'In pausa' : c.fase === 'studio' ? 'Studio' : 'Pausa';
+  $('t-salta').hidden = !ciclo; // a «Libero» non c'è niente da saltare
+  $('t-salta').disabled = c.manuale;
+  $('t-salta-dove').textContent = c.fase === 'studio' ? 'alla pausa' : 'allo studio';
   $('t-cifre').textContent = c.restanoMs === null ? mmss(c.studioMs) : mmss(c.restanoMs);
   const lunghezza = ciclo ? (c.fase === 'studio' ? ciclo[0] : ciclo[1]) * 60000 : 3600000;
   const dentro = c.restanoMs === null ? c.studioMs % 3600000 : lunghezza - c.restanoMs;
@@ -59,11 +63,16 @@ function aggiornaCifre() {
 
 function iniziaTimer() {
   const radice = $('s-timer');
-  const modi = h('div', { class: 'scelta', role: 'group', 'aria-label': 'Modalità' }, Object.keys(MODALITA).map((m) => h('button', { type: 'button', 'aria-pressed': m === modalitaScelta, onclick: (e) => {
-    if (timer) return; // a timer avviato la modalità non cambia
-    modalitaScelta = m; salva('modalita', m);
-    modi.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b === e.currentTarget));
-  } }, m === 'libero' ? 'Libero' : m.replace('+', ' + '))));
+  // Ogni modalità col suo ciclo ha una torta (verde studio, rosso pausa); «Libero» non ha cicli e si vede diverso.
+  const modi = h('div', { class: 'scelta', role: 'group', 'aria-label': 'Modalità' }, Object.keys(MODALITA).map((m) => {
+    const ciclo = MODALITA[m];
+    return h('button', { type: 'button', class: ciclo ? null : 'libero', 'aria-pressed': m === modalitaScelta, onclick: (e) => {
+      if (timer) return; // a timer avviato la modalità non cambia
+      modalitaScelta = m; salva('modalita', m);
+      modi.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b === e.currentTarget));
+    } }, ciclo ? h('i', { class: 'torta', 'aria-hidden': 'true', style: `--s:${Math.round(100 * ciclo[0] / (ciclo[0] + ciclo[1]))}%` }) : '∞ ',
+    ciclo ? `${ciclo[0]} + ${ciclo[1]}` : 'Libero');
+  }));
   const barra = h('div', { class: 'barra', id: 't-barra', 'aria-hidden': 'true' }, Array.from({ length: 26 }, () => h('i')));
   // aggiungi una sessione
   const aCorso = h('select', { id: 'a-corso', 'aria-label': 'Corso' });
@@ -106,14 +115,18 @@ function iniziaTimer() {
       salvaTimer(); disegnaTimer();
     } }, 'Avvia')),
     h('div', { id: 't-vivo', hidden: true },
-      h('div', { class: 'fase', id: 't-fase' }), h('div', { class: 'digiti', id: 't-cifre', role: 'timer' }), barra,
+      h('div', { class: 'fase' }, h('span', { class: 'badge-fase', 'aria-hidden': 'true' }, icona(icona_('libro')), icona(icona_('pausa'))), h('span', { id: 't-fase' })),
+      h('div', { class: 'digiti', id: 't-cifre', role: 'timer' }), barra,
       h('p', { class: 'tenue', id: 't-ricontrolla', style: 'text-align:center;margin:0 0 8px', hidden: true }),
       h('div', { class: 'due' }, h('div', { class: 'stat' }, h('span', {}, 'Questa sessione'), h('b', { id: 't-sessione' })), h('div', { class: 'stat' }, h('span', {}, 'Oggi su questo corso'), h('b', { id: 't-oggi' }))),
-      h('button', { class: 'enorme', id: 't-pausa', type: 'button', onclick: () => {
-        const ultima = timer.pause[timer.pause.length - 1];
-        if (ultima && ultima.a === null) ultima.a = Date.now(); else timer.pause.push({ da: Date.now(), a: null });
-        salvaTimer(); aggiornaCifre();
-      } }, 'Pausa'),
+      h('div', { class: 'riga-pausa' },
+        h('button', { class: 'enorme', id: 't-pausa', type: 'button', onclick: () => {
+          const ultima = timer.pause[timer.pause.length - 1];
+          if (ultima && ultima.a === null) ultima.a = Date.now(); else timer.pause.push({ da: Date.now(), a: null });
+          salvaTimer(); aggiornaCifre();
+        } }, 'Pausa'),
+        h('button', { class: 'salta', id: 't-salta', type: 'button', onclick: () => { timer = timerSalta(timer, Date.now()); salvaTimer(); aggiornaCifre(); } },
+          h('span', {}, icona(icona_('salta')), ' Salta'), h('small', { id: 't-salta-dove' }))),
       h('div', { class: 'scelta' }, h('button', { type: 'button', style: 'min-height:48px;font-weight:600;flex:2', onclick: () => concludi() }, 'Concludi e salva')))),
     aggiungi,
     h('h2', {}, 'Minuti registrati'),
@@ -135,37 +148,42 @@ function rigaSessione(x, giorno, s) {
       h('span', { class: 'minuti px' }, minuti(minutiSessioneNelGiorno(x, giorno))),
       x.fine ? h('button', { type: 'button', class: 'mod icona-btn', 'aria-label': 'Modifica la sessione', onclick: () => { modificaAperta = x.id; disegnaTimer(); } }, icona(PENNA)) : null);
   }
-  const rigaBlocco = (b, n) => {
-    const ini = h('input', { type: 'datetime-local', value: perInput(b.inizio), 'aria-label': 'Inizio' });
-    const fin = h('input', { type: 'datetime-local', value: perInput(b.fine), 'aria-label': 'Fine' });
+  const rigaBlocco = (b) => {
+    // L'ora è grande e la data piccola, per inizio e per fine: nel blocco conta l'orario. `valore()` è «AAAA-MM-GGTHH:mm» come il campo unico di prima.
+    const campo = (nome, iso) => {
+      const data = h('input', { type: 'date', value: iso.slice(0, 10), 'aria-label': `${nome}: data`, class: 'data-piccola' });
+      const ora = h('input', { type: 'time', value: iso.slice(11, 16), 'aria-label': `${nome}: ora`, class: 'ora-grande' });
+      return { campi: [data, ora], el: h('div', { class: 'campo-dh' }, h('small', {}, nome), ora, data), valore: () => (data.value && ora.value ? `${data.value}T${ora.value}` : '') };
+    };
+    const ini = campo('Inizio', perInput(b.inizio)), fin = campo('Fine', perInput(b.fine));
     const durata = h('span', { class: 'px', style: 'font-size:24px;line-height:1;color:var(--timer)' }, minuti(b.minuti));
     const esito = h('p', { class: 'esito', role: 'status', style: 'margin:6px 0 0;color:var(--rosso);font-size:14px', hidden: true });
     const salvaB = h('button', { type: 'button', class: 'salva-verde', style: 'flex:1;min-height:44px', onclick: () => {
       const v = controlla();
       if (!v || !v.ok) return;
-      accoda('sessioneModifica', { id: b.id, inizio: daInput(ini.value), fine: daInput(fin.value) }, `Modificato il blocco delle ${orario(daInput(ini.value))}`);
+      accoda('sessioneModifica', { id: b.id, inizio: daInput(ini.valore()), fine: daInput(fin.valore()) }, `Modificato il blocco delle ${orario(daInput(ini.valore()))}`);
     } }, 'Salva');
     // a ogni cambio: durata del blocco, e se gli orari non vanno (fine prima dell'inizio, futuro, sovrapposizione) si segna subito in rosso
     const controlla = () => {
-      if (!ini.value || !fin.value) { durata.textContent = '—'; salvaB.disabled = true; return null; }
-      const v = validaSessione({ inizio: daInput(ini.value), fine: daInput(fin.value), pausa: b.pausa || 0 }, s.sessioni, Date.now(), { conferma: true, escludi: b.id });
-      durata.textContent = v.ok ? minuti(v.minuti) : minuti(Math.max(0, (new Date(daInput(fin.value)) - new Date(daInput(ini.value))) / 60000));
-      [ini, fin].forEach((c) => { c.style.borderColor = v.ok ? '' : 'var(--rosso)'; c.style.color = v.ok ? '' : 'var(--rosso)'; });
+      if (!ini.valore() || !fin.valore()) { durata.textContent = '—'; salvaB.disabled = true; return null; }
+      const v = validaSessione({ inizio: daInput(ini.valore()), fine: daInput(fin.valore()), pausa: b.pausa || 0 }, s.sessioni, Date.now(), { conferma: true, escludi: b.id });
+      durata.textContent = v.ok ? minuti(v.minuti) : minuti(Math.max(0, (new Date(daInput(fin.valore())) - new Date(daInput(ini.valore()))) / 60000));
+      [...ini.campi, ...fin.campi].forEach((c) => { c.style.borderColor = v.ok ? '' : 'var(--rosso)'; c.style.color = v.ok ? '' : 'var(--rosso)'; });
       esito.hidden = v.ok; esito.textContent = v.ok ? '' : v.errore[0].toUpperCase() + v.errore.slice(1);
       salvaB.disabled = !v.ok;
       return v;
     };
-    [ini, fin].forEach((c) => c.addEventListener('input', controlla));
-    return h('div', { style: 'padding:10px 0;border-top:1px solid var(--bordo)' },
-      h('div', { style: 'display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px' }, h('small', { class: 'tenue' }, `Blocco ${n}`), durata),
-      h('div', { class: 'scelta', style: 'margin-top:0' }, h('label', {}, 'Inizio', ini), h('label', {}, 'Fine', fin)),
+    [...ini.campi, ...fin.campi].forEach((c) => c.addEventListener('input', controlla));
+    return h('div', { class: 'blocco-s' }, // una riga gialla a sinistra delimita il blocco
+      h('div', { style: 'display:flex;justify-content:flex-end;margin-bottom:4px' }, durata),
+      h('div', { class: 'scelta', style: 'margin-top:0' }, ini.el, fin.el),
       esito,
       h('div', { class: 'scelta', style: 'margin-top:6px' }, salvaB,
         h('button', { type: 'button', class: 'cestino', style: 'min-height:44px', 'aria-label': 'Elimina il blocco', onclick: () => accoda('sessioneElimina', { id: b.id }, `Eliminato il blocco delle ${orario(b.inizio)}`) }, icona(CESTINO))));
   };
   return h('li', { class: 'aperta' }, h('div', { class: 'modifica-reg' },
     h('p', { class: 'corso-reg' }, nome, ' · ', h('b', { class: `tot-${coloreOre(x.minuti)}` }, ore(x.minuti))),
-    ...x.blocchi.map((b, i) => rigaBlocco(b, i + 1)),
+    ...x.blocchi.map((b) => rigaBlocco(b)),
     h('div', { class: 'scelta' },
       h('button', { type: 'button', style: 'min-height:44px', onclick: () => { modificaAperta = ''; disegnaTimer(); } }, 'Chiudi'),
       h('button', { type: 'button', class: 'cestino', style: 'flex:2;display:flex;gap:6px;align-items:center;justify-content:center;font-weight:600', 'aria-label': 'Elimina la sessione', onclick: () => {

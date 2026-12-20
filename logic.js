@@ -210,7 +210,11 @@ function gruppiUrgenza(voci, oggi) {
   return g;
 }
 
-// ---- timer. timer = { corso, modalita, inizio, pause: [{ da, a | null }] } (millisecondi)
+// ---- timer. timer = { corso, modalita, inizio, pause: [{ da, a | null }], salti?: [{ t, ms, fase }] } (millisecondi)
+// Un salto porta il ciclo avanti di `ms` all'istante `t`: quel tempo non è né studio né pausa vera, non si conta.
+const saltiFinoA = (timer, adesso) => (timer.salti || []).filter((s) => s.t <= adesso);
+const somma = (lista) => lista.reduce((n, s) => n + s.ms, 0);
+
 function timerCalcola(timer, adesso) {
   const manuale = timer.pause.reduce((t, p) => t + ((p.a ?? adesso) - p.da), 0);
   const inPausa = timer.pause.some((p) => p.a === null);
@@ -218,12 +222,23 @@ function timerCalcola(timer, adesso) {
   const ciclo = MODALITA[timer.modalita];
   if (!ciclo) return { fase: inPausa ? 'pausa' : 'studio', manuale: inPausa, restanoMs: null, studioMs: attivo, pausaMs: manuale };
   const [studio, pausa] = [ciclo[0] * 60000, ciclo[1] * 60000];
-  const pos = attivo % (studio + pausa);
-  const studioMs = Math.floor(attivo / (studio + pausa)) * studio + Math.min(pos, studio);
+  const salti = saltiFinoA(timer, adesso);
+  const virtuale = attivo + somma(salti); // il tempo come lo vedrebbe il ciclo, salti compresi
+  const pos = virtuale % (studio + pausa);
+  const studioMs = Math.floor(virtuale / (studio + pausa)) * studio + Math.min(pos, studio) - somma(salti.filter((s) => s.fase === 'studio'));
   return {
-    fase: inPausa || pos >= studio ? 'pausa' : 'studio', manuale: inPausa,
+    fase: inPausa || pos >= studio ? 'pausa' : 'studio', manuale: inPausa, pos,
     restanoMs: inPausa ? null : pos < studio ? studio - pos : studio + pausa - pos, studioMs, pausaMs: attivo - studioMs + manuale,
   };
+}
+
+// Salta il resto della fase: lo studio porta alla pausa, la pausa allo studio. Libero e pausa a mano non si saltano.
+function timerSalta(timer, adesso) {
+  const ciclo = MODALITA[timer.modalita];
+  const c = timerCalcola(timer, adesso);
+  if (!ciclo || c.manuale) return timer;
+  const ms = (c.fase === 'studio' ? ciclo[0] : ciclo[0] + ciclo[1]) * 60000 - c.pos;
+  return { ...timer, salti: [...(timer.salti || []), { t: adesso, ms, fase: c.fase }] };
 }
 
 function timerConcludi(timer, adesso) {
@@ -245,14 +260,16 @@ function timerBlocchi(timer, adesso) {
   if (adesso > da) tratti.push([da, adesso]);
   const ciclo = MODALITA[timer.modalita];
   const blocchi = [];
-  let attivo = 0;
+  const salti = saltiFinoA(timer, adesso).sort((x, y) => x.t - y.t);
+  let attivo = 0, k = 0;
   tratti.forEach(([a, b]) => {
     if (!ciclo) { blocchi.push([a, b]); return; }
     const [studio, pausa] = [ciclo[0] * 60000, ciclo[1] * 60000];
     let t = a;
     while (t < b) {
+      while (k < salti.length && salti[k].t <= t) attivo += salti[k++].ms; // il salto chiude la fase: il ciclo riparte da lì
       const pos = attivo % (studio + pausa);
-      const fine = Math.min(b, t + (pos < studio ? studio : studio + pausa) - pos);
+      const fine = Math.min(k < salti.length ? salti[k].t : b, b, t + (pos < studio ? studio : studio + pausa) - pos);
       if (pos < studio) blocchi.push([t, fine]);
       attivo += fine - t; t = fine;
     }
@@ -264,7 +281,7 @@ function timerBlocchi(timer, adesso) {
 function ricontrolla(timer, adesso) {
   const c = timerCalcola(timer, adesso);
   if (c.manuale || c.restanoMs === null || c.restanoMs <= 30000) return null;
-  return new Date(adesso + c.restanoMs - 30000).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  return new Date(adesso + c.restanoMs - 30000).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
 }
 
 // ---- coda: le modifiche partono dopo 30 secondi e si annullano; uscendo dall'app partono subito.
@@ -350,6 +367,6 @@ const nuovoId = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? cryp
 if (typeof module !== 'undefined') {
   module.exports = {
     CATEGORIE, FASCE, MODALITA, ATTESA_MS, passoDi, unitaDi, dopo, raggruppaSessioni, lunediDi, primoDelMese, minutiDal, timerBlocchi, coloreOre, ore, SOGLIA_SESSIONE_MIN, pianoGiorni, pianoDelGiorno, quotaDelGiorno, giornoLocale, piuGiorni, quandoDa, istante, giornoDi, quotaOggi, ORE_PER_LIVELLO, livelloDa, giocatore,
-    minutiNelGiorno, validaSessione, applicaOperazioni, gruppiUrgenza, pillolaQuando, timerCalcola, timerConcludi, ricontrolla, Coda, nuovoId,
+    minutiNelGiorno, validaSessione, applicaOperazioni, gruppiUrgenza, pillolaQuando, timerCalcola, timerSalta, timerConcludi, ricontrolla, Coda, nuovoId,
   };
 }

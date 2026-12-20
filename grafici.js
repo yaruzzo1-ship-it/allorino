@@ -16,11 +16,11 @@ function disegnaGrafici() {
   const oggiMin = minutiDiOggi();
   const v = vista(), perGiorno = (grafici && grafici.stato && grafici.stato.minuti_per_giorno) || {};
   const settimana = v ? minutiDal(lunediDi(v.oggi), v.oggi, v.sessioni, perGiorno) : 0, mese = v ? minutiDal(primoDelMese(v.oggi), v.oggi, v.sessioni, perGiorno) : 0;
-  // un insieme di grafici alla volta: «Magistrale» (solo i corsi della magistrale) o «In tutto» (tutti i dati); così si caricano meno immagini
+  // un insieme di grafici alla volta: «Ultimamente» (gli ultimi 30 giorni), «Magistrale» (solo i corsi della magistrale) o «In tutto» (tutti i dati); così si caricano meno immagini
   const insieme = carica('insieme', 'Magistrale');
   const didascalie = (grafici && grafici.didascalie) || [];
   const mostrati = grafici ? grafici.immagini.map((src, i) => ({ src, nome: didascalie[i] || '' })).filter((x) => !didascalie.some(Boolean) || x.nome.startsWith(insieme + ':')) : [];
-  const pulsanti = h('div', { class: 'insiemi', role: 'group', 'aria-label': 'Quali grafici vedere' }, ['Magistrale', 'In tutto'].map((nome) => h('button', { type: 'button', 'aria-pressed': nome === insieme,
+  const pulsanti = h('div', { class: 'insiemi', role: 'group', 'aria-label': 'Quali grafici vedere' }, ['Ultimamente', 'Magistrale', 'In tutto'].map((nome) => h('button', { type: 'button', 'aria-pressed': nome === insieme,
     onclick: () => { salva('insieme', nome); disegnaGrafici(); } }, nome)));
   const totaleOre = grafici && grafici.stato ? Math.round((grafici.stato.minuti_fino_a_ieri + oggiMin) / 60) : 0;
   radice.replaceChildren(
@@ -36,9 +36,11 @@ function disegnaGrafici() {
       h('div', { class: 'serie' }, icona('<svg aria-hidden="true"><use href="#fiamma"/></svg>'), h('b', {}, g.serie), h('span', {}, 'giorni di fila', h('br'), `record ${g.record}`)),
       h('div', { class: 'attr' }, attr)),
     pulsanti,
-    grafici && grafici.immagini.length
+    grafici && grafici.immagini.length && !mostrati.length
+      ? h('p', { class: 'vuoto' }, `Per «${insieme}» non ci sono ancora grafici: arrivano al prossimo aggiornamento.`)
+      : grafici && grafici.immagini.length
       ? h('div', {}, mostrati.map((x, i) => h('img', { class: 'grafico', src: x.src, alt: x.nome || `Grafico ${i + 1}`, loading: 'lazy', decoding: 'async', tabindex: 0, onclick: () => ingrandisci(x.src) })),
         h('p', { class: 'tenue', style: 'margin:8px 2px' }, `Aggiornati il ${grafici.aggiornati}`),
-        h('p', { class: 'nota-g' }, 'La linea tratto-puntata indica che da quel giorno sono tornato a stare attento al timer di studio.'))
+        insieme === 'Ultimamente' ? null : h('p', { class: 'nota-g' }, 'La linea tratto-puntata indica che da quel giorno sono tornato a stare attento al timer di studio.'))
       : h('p', { class: 'vuoto' }, grafici && grafici.stato ? 'Non ci sono ancora grafici.' : 'I grafici arrivano dopo il primo aggiornamento.'));
 }
