@@ -172,8 +172,8 @@ function iniziaOggi() {
       const entro = scadenza && scadenza > vista().oggi ? `entro il ${giornoLungo(scadenza)}` : 'oggi';
       quota.replaceChildren(h('b', {}, `Obiettivo: ${num(q.restano)} ${fo.unita.toLowerCase()} ${entro} (${q.giorni} ${q.giorni === 1 ? 'giorno' : 'giorni'})`),
         h('span', { class: 'oggi-q' }, `Oggi: ${fo.unita.toLowerCase()} ${num(q.da)}${q.a > q.da ? '-' + num(q.a) : ''}`),
-        h('div', { class: 'blocchetti sessioni', style: 'display:flex;--c:var(--accento)', 'aria-hidden': 'true' }, Array.from({ length: Math.min(sessioni, 40) }, (_, i) => h('i', { class: i === 0 ? 'p' : '' }))),
-        h('span', { class: 'sessioni-n' }, `${sessioni} ${sessioni === 1 ? 'sessione' : 'sessioni'}`));
+        h('div', { class: 'blocchetti sessioni', style: 'display:flex;--c:var(--accento)', 'aria-hidden': 'true' }, Array.from({ length: Math.min(sessioni, 40) }, () => h('i'))),
+        h('span', { class: 'sessioni-n' }, `0 fatte, ${sessioni} da fare (${sessioni === 1 ? 'una sessione' : sessioni + ' sessioni'})`));
     }
     return { totale, svolto, scadenza, passo };
   };

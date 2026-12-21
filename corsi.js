@@ -24,11 +24,13 @@ function contoGiorni(c, s) {
     } }, icona(CESTINO)));
 }
 
-// Un blocchetto per ogni task: parte vuota e si colora con le fatte da meno di una settimana (poi passano nel menu «Task fatte» e non contano più).
-function blocchetti(c, daFare, fatte) {
-  const tot = Math.min(daFare + fatte, 14);
-  return h('div', { class: 'blocchetti', style: `--c:${colorePer(c)}` }, Array.from({ length: tot }, (_, i) => h('i', { class: i < Math.min(fatte, tot) ? 'p' : '' })));
+// La barra a blocchi: un blocco per ogni cosa da fare (fino a 20; oltre, ogni blocco ne vale di più), colorati quelli fatti. Mai tutta piena se manca qualcosa, mai vuota se c'è qualcosa di fatto.
+function barraBlocchi(fatte, tot, colore, extra = '') {
+  const n = Math.min(Math.ceil(tot), 20);
+  const pieni = tot <= 0 ? 0 : Math.max(fatte > 0 ? 1 : 0, Math.min(fatte >= tot ? n : n - 1, Math.round((fatte / tot) * n)));
+  return h('div', { class: 'blocchetti', role: 'img', 'aria-label': `${num(fatte)} su ${num(tot)}`, style: `--c:${colore}${extra}` }, Array.from({ length: n }, (_, i) => h('i', { class: i < pieni ? 'p' : '' })));
 }
+const blocchetti = (c, daFare, fatte) => barraBlocchi(fatte, daFare + fatte, colorePer(c));
 
 const fattaDaPoco = (t, oggi) => t.fatto && (!t.modificata || giorniTra(giornoDi(t.modificata), oggi) <= GIORNI_FATTE);
 const fattaVecchia = (t, oggi) => t.fatto && !fattaDaPoco(t, oggi);
@@ -98,7 +100,7 @@ function dettaglio(c, s) {
     ...piani.map((t) => h('button', { class: 'piano-btn', type: 'button', 'aria-label': `Apri il piano di studio: ${t.titolo}`, onclick: () => apriPiano(t.id) },
       h('span', { class: 'corpo' }, h('b', {}, `Piano di studio: ${t.titolo}`),
         h('small', {}, `${t.unita.toLowerCase()} ${num(t.svolto)} su ${num(t.totale)}${t.quando ? ', entro ' + giornoCorto(t.quando) : ''}`),
-        h('span', { class: 'blocchetti', style: `--c:${colorePer(c)};display:flex` }, Array.from({ length: 7 }, (_, i) => h('i', { class: i < Math.round((t.svolto / t.totale) * 7) ? 'p' : '' })))),
+        barraBlocchi(t.svolto, t.totale, colorePer(c))),
       h('span', { class: 'freccia', 'aria-hidden': 'true' }, '›'))),
     recenti.some((t) => t.unita) ? h('ul', { class: 'lista' }, recenti.filter((t) => t.unita).map((t) => rigaTask(t, s.oggi))) : null,
     h('ul', { class: 'lista', style: 'margin-top:10px' }, task.map((t) => rigaTask(t, s.oggi))),
@@ -143,7 +145,7 @@ function spuntaCorso(c) {
 function cartaCorso(c, s) {
   const aperto = corsoAperto === c.id;
   const daFare = s.task.filter((t) => t.corsoId === c.id && !t.fatto).length;
-  const fatteN = s.task.filter((t) => t.corsoId === c.id && fattaDaPoco(t, s.oggi)).length;
+  const fatteN = s.task.filter((t) => t.corsoId === c.id && t.fatto).length; // tutte le fatte, anche quelle già nel menu «Task fatte»
   return h('div', { class: `corso${aperto ? ' aperto' : ''}${c.stato === 'Fatto' || c.anno === 'Triennale' ? ' completo' : ''}` },
     h('div', { class: 'testa-corso' },
       c.anno === 'Triennale' ? null : spuntaCorso(c),
@@ -151,7 +153,7 @@ function cartaCorso(c, s) {
         onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } } },
         h('i', { class: 'area', style: `background:${colorePer(c)}` }), nomeCorso(c), votoDi(c) ? h('span', { class: 'voto' }, votoDi(c)) : null)),
     h('div', { class: 'riga' }, c.drive ? h('a', { href: c.drive, target: '_blank', rel: 'noopener' }, 'Cartella Drive') : h('span', {}),
-      h('span', { class: 'tenue' }, [daFare ? `${daFare} da fare` : 'Niente da fare', fatteN ? `, ${fatteN} fatte` : ''].join(''))),
+      h('span', { class: 'tenue' }, daFare + fatteN ? `${fatteN} fatte, ${daFare} da fare` : 'Nessuna task')),
     blocchetti(c, daFare, fatteN), contoGiorni(c, s), aperto ? dettaglio(c, s) : null);
 }
 

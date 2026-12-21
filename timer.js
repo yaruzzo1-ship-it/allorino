@@ -150,7 +150,7 @@ function rigaSessione(x, giorno, s) {
       h('div', { class: 'voce' }, h('span', { class: 't' }, x.fine ? `Dalle ${orario(x.inizio)} alle ${orario(x.fine)}` : 'Solo il giorno'),
         h('small', {}, nome)),
       // un rettangolino per ogni blocco della sessione, accanto ai minuti: si vede quanti sono prima di aprire la modifica
-      h('span', { class: 'minuti px' }, h('span', { class: 'blocchetti', role: 'img', 'aria-label': x.blocchi.length === 1 ? '1 blocco' : `${x.blocchi.length} blocchi` }, x.blocchi.map(() => h('i'))),
+      h('span', { class: 'minuti px' }, h('span', { class: 'pila', role: 'img', 'aria-label': x.blocchi.length === 1 ? '1 blocco' : `${x.blocchi.length} blocchi` }, x.blocchi.map(() => h('i'))),
         minuti(minutiSessioneNelGiorno(x, giorno))),
       x.fine ? h('button', { type: 'button', class: 'mod icona-btn', 'aria-label': 'Modifica la sessione', onclick: () => { modificaAperta = x.id; disegnaTimer(); } }, icona(PENNA)) : null);
   }

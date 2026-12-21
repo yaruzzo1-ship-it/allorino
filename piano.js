@@ -104,7 +104,8 @@ function disegnaPiano(s) {
       ? h('div', { class: 'quota', role: 'status' }, h('b', {}, `Restano ${num(resto)} ${unita} in ${giorni.length} ${giorni.length === 1 ? 'giorno' : 'giorni'}`),
         h('span', {}, `Da ${singolare(unita)} ${num(dopo(t.svolto, t.unita))} a ${num(t.totale)}${giorni.length > 1 ? `, circa ${num(media)} al giorno` : ''}.`))
       : h('div', { class: 'quota', role: 'status' }, h('b', {}, 'Piano completato')),
-    h('div', { class: 'blocchetti', style: `--c:${colorePer(corso)}` }, Array.from({ length: 7 }, (_, i) => h('i', { class: i < Math.floor((t.svolto / t.totale) * 7) ? 'p' : '' }))),
+    barraBlocchi(t.svolto, t.totale, colorePer(corso)),
+    h('p', { class: 'tenue', style: 'margin:4px 0 0;font-size:13px' }, `${num(t.svolto)} su ${num(t.totale)} ${unita}, ${num(Math.max(resto, 0))} da fare`),
     h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;margin-top:12px' },
       h('div', { class: 'data-form', style: 'flex:1 1 150px;min-width:0' }, h('h2', { style: 'margin:0 0 8px;font-size:14px;color:var(--corsi)' }, 'A che punto sei'),
         h('div', { class: 'scelta', style: 'margin-top:0' }, punto, h('button', { type: 'button', class: 'grande', style: 'min-height:44px;font-size:15px;margin:0;width:auto;flex:none;padding:0 14px', onclick: () => {

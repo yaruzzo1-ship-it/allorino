@@ -304,8 +304,9 @@
   .modifica-reg input.data-piccola { margin-top: 4px; height: 36px; min-height: 36px; padding: 0 8px; font-size: 13px; color: var(--tenue); }
   .registri li .voce { flex: 1; min-width: 0; }
   .registri .minuti { flex: none; min-width: 96px; text-align: right; font-size: 25px; line-height: 1; color: var(--timer); white-space: nowrap; }
-  .blocchetti { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 3px; max-width: 54px; margin-right: 8px; vertical-align: middle; }
-  .blocchetti i { width: 7px; height: 15px; border-radius: 2px; background: var(--oro); } /* oro come la riga di lato dei blocchi aperti */
+  /* i blocchi di una sessione del timer: gialli, uno sopra l'altro (oltre 7 si va a capo in una seconda colonna). Classe propria: «.blocchetti» è la barra di avanzamento dei corsi */
+  .pila { display: inline-flex; flex-direction: column; flex-wrap: wrap; max-height: 64px; gap: 3px; margin-right: 8px; vertical-align: middle; }
+  .pila i { width: 18px; height: 6px; border-radius: 2px; background: var(--oro); } /* oro come la riga di lato dei blocchi aperti */
 
   .scelta button.salva-verde, button.salva-verde { background: var(--corsi); border-color: var(--corsi); color: #06210f; font-weight: 700; }
   button.salva-verde:disabled { opacity: .4; background: var(--corsi); color: #06210f; }
