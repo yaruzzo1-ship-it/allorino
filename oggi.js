@@ -194,8 +194,11 @@ function iniziaOggi() {
       if (Math.round(totale / passo) !== totale / passo || Math.round(svolto / passo) !== svolto / passo) return mostraErrore(`Per ${fo.unita.toLowerCase()} servono numeri ${passo === 1 ? 'interi' : 'interi o con mezzo (2,5)'}.`);
       if (!(totale > 0) || svolto >= totale) return mostraErrore('Controlla i numeri: il lavoro da fare deve essere più grande del punto a cui sei.');
       mostraErrore('');
-      accoda('pianoCrea', { id: nuovoId(), titolo: pTitolo.value.trim(), corsoId: pCorso.value, unita: fo.unita, totale, svolto, scadenza: pScad.hidden ? '' : scadenza }, `Piano: ${pTitolo.value.trim()}`);
+      const id = nuovoId();
+      accoda('pianoCrea', { id, titolo: pTitolo.value.trim(), corsoId: pCorso.value, unita: fo.unita, totale, svolto, scadenza: pScad.hidden ? '' : scadenza }, `Piano: ${pTitolo.value.trim()}`);
       pTitolo.value = '';
+      vaiAlPiano(id); // creato il piano si va subito alla sua pagina, per ritoccare i giorni
+      window.scrollTo(0, 0);
     } }, 'Crea il piano'));
 
   const tipo = h('div', { class: 'scelta', role: 'group', 'aria-label': 'Cosa aggiungi', style: 'margin-top:12px' },

@@ -10,6 +10,13 @@ const lunedi = (g) => piuGiorni(g, -((new Date(g + 'T12:00:00').getDay() + 6) % 
 
 function apriPiano(id) { pianoAperto = id; giornoPiano = ''; pianoEsteso = false; disegnaCorsi(); }
 function chiudiPiano() { pianoAperto = ''; giornoPiano = ''; disegnaCorsi(); }
+// Un piano appena creato ha l'id del telefono finché non parte; poi Notion gli dà il suo: pagina aperta, quota di oggi e modifiche in coda lo seguono.
+function rinominaPiano(vecchio, nuovo) {
+  if (pianoAperto === vecchio) pianoAperto = nuovo;
+  const quote = carica('quote', {});
+  if (quote[vecchio]) { quote[nuovo] = quote[vecchio]; delete quote[vecchio]; salva('quote', quote); }
+  coda.voci.forEach((v) => { if (v.corpo.id === vecchio) v.corpo.id = nuovo; });
+}
 
 function rigaGiorno(t, g, oggi, giorniOggi) {
   const unita = t.unita.toLowerCase();

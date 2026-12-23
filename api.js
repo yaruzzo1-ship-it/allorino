@@ -58,6 +58,7 @@ async function invia(subito = false) {
       if (r.riprova) { mostraErrore(`Lo script è occupato, riprovo tra poco (${String(r.errore || '').slice(0, 120)}).`); break; } // la modifica resta in coda
       if (!r.ok) mostraErrore(`Non salvato: ${op.descrizione}. ${r.errore}`);
       coda.inviate([op.id]); // salvata o rifiutata: in tutti e due i casi non si riprova
+      if (op.azione === 'pianoCrea' && r.id) rinominaPiano(op.corpo.id, r.id);
       salvaCoda();
       spedite++;
     }
