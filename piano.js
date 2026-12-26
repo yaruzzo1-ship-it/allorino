@@ -18,18 +18,18 @@ function rinominaPiano(vecchio, nuovo) {
   coda.voci.forEach((v) => { if (v.corpo.id === vecchio) v.corpo.id = nuovo; });
 }
 
-function rigaGiorno(t, g, oggi, giorniOggi) {
+function rigaGiorno(t, g, oggi) {
   const unita = t.unita.toLowerCase();
   const scelta = g.giorno === giornoPiano;
   const tondo = h('button', { class: 'tondo', type: 'button', 'aria-label': g.fatta ? 'Segna da fare' : 'Segna fatto',
     onclick: () => accoda('segnalibro', { id: t.id, svolto: g.fatta ? g.prima : g.a }, `Segnalibro: ${t.titolo}, ${intervallo(g, unita)}`) }, icona(CERCHIO));
-  if (g.n === 0) return h('li', { class: 'riposo' }, h('span', { class: 'tondo' }), h('button', { class: 'voce', type: 'button', onclick: () => { giornoPiano = scelta ? '' : g.giorno; disegnaCorsi(); } },
+  if (scelta) return rigaModifica(t, g, oggi);
+  if (g.n === 0) return h('li', { class: 'riposo' }, h('span', { class: 'tondo' }), h('button', { class: 'voce', type: 'button', onclick: () => { giornoPiano = g.giorno; disegnaCorsi(); } },
     h('span', { class: 't' }, 'Non studi'), h('small', {}, giornoLungo(g.giorno))),
     h('button', { type: 'button', class: 'piega', style: 'margin:0;width:auto;flex:none;padding:0 12px;min-height:40px', onclick: () => {
       const nuovi = { ...(t.giorni || {}) }; delete nuovi[g.giorno]; // senza il giorno a mano il piano lo ricalcola e si torna a studiare
       accoda('pianoGiorni', { id: t.id, giorni: nuovi }, `Piano: si studia ${giornoLungo(g.giorno)}, ${t.titolo}`);
     } }, 'Ripristina'));
-  if (scelta) return rigaModifica(t, g, oggi, giorniOggi);
   const d = giorniTra(oggi, g.giorno);
   return h('li', { class: `${g.fatta ? 'fatta ' : ''}${d === 0 ? 'oggi-r' : ''}` }, tondo,
     h('button', { class: 'voce', type: 'button', onclick: () => { giornoPiano = g.giorno; disegnaCorsi(); } },
@@ -38,20 +38,21 @@ function rigaGiorno(t, g, oggi, giorniOggi) {
     d <= 1 ? h('span', { class: `sc ${d === 0 ? 'a' : 'g'}` }, d === 0 ? 'oggi' : 'domani') : null);
 }
 
-function rigaModifica(t, g, oggi, tutti) {
+function rigaModifica(t, g, oggi) {
   const unita = t.unita.toLowerCase();
   const passo = passoDi(t.unita);
   const arrotonda = (x) => Math.round(Math.round(x / passo) * passo * 100) / 100; // il decimale valido più vicino
   const fino = h('input', { type: 'number', value: g.a, min: g.prima, max: t.totale, step: passo, 'aria-label': `Fino a ${singolare(unita)}` });
-  const quanti = h('input', { type: 'number', value: g.n, disabled: true, 'aria-label': `${t.unita} quel giorno` });
-  fino.addEventListener('input', () => { quanti.value = Math.max(arrotonda(Number(fino.value)) - g.prima, 0); });
-  fino.addEventListener('change', () => { if (fino.value !== '') fino.value = arrotonda(Number(fino.value)); });
+  const quanti = h('input', { type: 'number', value: g.n, min: 0, max: t.totale - g.prima, step: passo, 'aria-label': `${t.unita} quel giorno` });
+  // I due campi dicono la stessa cosa: scrivi in uno e l'altro si aggiorna.
+  fino.addEventListener('input', () => { quanti.value = fino.value === '' ? '' : Math.max(arrotonda(Number(fino.value)) - g.prima, 0); });
+  quanti.addEventListener('input', () => { fino.value = quanti.value === '' ? '' : g.prima + arrotonda(Number(quanti.value)); });
+  [fino, quanti].forEach((campo) => campo.addEventListener('change', () => { if (campo.value !== '') campo.value = arrotonda(Number(campo.value)); }));
   const salva = (n) => {
-    const nuovi = { ...(t.giorni || {}) };
-    Object.keys(nuovi).forEach((k) => { if (k < oggi) delete nuovi[k]; }); // i giorni passati non servono più
-    nuovi[g.giorno] = Math.max(0, Math.min(n, t.totale - g.prima));
+    const { giorni, svolto } = cambiaGiorno(t, g, n, oggi), gruppo = nuovoId();
     giornoPiano = '';
-    accoda('pianoGiorni', { id: t.id, giorni: nuovi }, `Piano: ${giornoLungo(g.giorno)}, ${t.titolo}`);
+    accoda('pianoGiorni', { id: t.id, giorni }, `Piano: ${giornoLungo(g.giorno)}, ${t.titolo}`, gruppo);
+    if (svolto !== null) accoda('segnalibro', { id: t.id, svolto }, `Segnalibro: ${t.titolo}, ${unita} fino a ${num(svolto)}`, gruppo);
   };
   return h('li', { class: 'aperta' }, h('div', { class: 'modifica-reg' },
     h('p', { class: 'corso-reg', style: 'margin:0 0 6px' }, `${giornoLungo(g.giorno)} · ${intervallo(g, unita)}`),
@@ -98,7 +99,7 @@ function disegnaPiano(s) {
     const primoOggi = w.voci[0].giorno === s.oggi;
     const nome = primoOggi && w.voci.length === 1 ? 'Oggi' : w.lun === lunedi(s.oggi) ? 'Questa settimana' : `Settimana dal ${new Date(w.lun + 'T12:00:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'short' })}`;
     const dettaglio = w.voci.length > 1 ? `${new Date(w.voci[0].giorno + 'T12:00:00').getDate()}-${new Date(w.voci[w.voci.length - 1].giorno + 'T12:00:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'short' })}` : '';
-    return [h('h2', { class: 'sett' }, h('b', {}, nome), h('span', {}, dettaglio)), h('ul', { class: 'lista' }, w.voci.map((g) => rigaGiorno(t, g, s.oggi, giorni)))];
+    return [h('h2', { class: 'sett' }, h('b', {}, nome), h('span', {}, dettaglio)), h('ul', { class: 'lista' }, w.voci.map((g) => rigaGiorno(t, g, s.oggi)))];
   });
   const ultime = h('section', { class: 'ultime', 'aria-label': 'Ultime modifiche' });
 

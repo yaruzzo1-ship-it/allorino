@@ -108,6 +108,14 @@ function pianoDelGiorno(task, oggi, base) {
   return { base, giorni };
 }
 
+// Le pagine di un giorno cambiate a mano. Se quel giorno è già fatto ed è lì che sei arrivato, si sposta anche il segnalibro (`svolto`, altrimenti null).
+function cambiaGiorno(task, g, n, oggi) {
+  const quanto = Math.max(0, Math.min(n, task.totale - g.prima));
+  const giorni = Object.fromEntries(Object.entries(task.giorni || {}).filter(([k]) => k >= oggi)); // i giorni passati non servono più
+  giorni[g.giorno] = quanto;
+  return { giorni, svolto: g.fatta && task.svolto === g.a && quanto !== g.n ? g.prima + quanto : null };
+}
+
 function quotaDelGiorno(task, oggi, base) {
   const { base: b, giorni } = pianoDelGiorno(task, oggi, base);
   const g = giorni[0];
@@ -366,7 +374,8 @@ function applicaOperazioni(stato, ops) {
     else if (azione === 'corsoData') {
       const corso = s.corsi.find((x) => x.id === c.corsoId);
       Object.assign(corso || {}, { dataEsame: c.data, tipoData: c.tipo });
-      (s.esami ||= []).push({ id: c.id, titolo: `${c.tipo}: ${corso ? corso.nome : ''}`, quando: c.data, tipo: c.tipo });
+      const titolo = `${c.tipo}: ${corso ? corso.nome : ''}`;
+      if (!(s.esami ||= []).some((e) => e.titolo === titolo && giornoDi(e.quando) === c.data)) s.esami.push({ id: c.id, titolo, quando: c.data, tipo: c.tipo }); // come lo script: la stessa data non si ripete
     }
     else if (azione === 'esameElimina') {
       if (c.id) s.esami = (s.esami || []).filter((e) => e.id !== c.id);
@@ -397,7 +406,7 @@ const nuovoId = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? cryp
 
 if (typeof module !== 'undefined') {
   module.exports = {
-    CATEGORIE, FASCE, MODALITA, MODALITA_TASTI, etichettaCiclo, tortaCiclo, ATTESA_MS, passoDi, unitaDi, dopo, raggruppaSessioni, lunediDi, primoDelMese, minutiDal, timerBlocchi, coloreOre, ore, SOGLIA_SESSIONE_MIN, pianoGiorni, pianoDelGiorno, quotaDelGiorno, giornoLocale, piuGiorni, quandoDa, istante, giornoDi, quotaOggi, ORE_PER_LIVELLO, livelloDa, giocatore,
+    CATEGORIE, FASCE, MODALITA, MODALITA_TASTI, etichettaCiclo, tortaCiclo, ATTESA_MS, passoDi, unitaDi, dopo, raggruppaSessioni, lunediDi, primoDelMese, minutiDal, timerBlocchi, coloreOre, ore, SOGLIA_SESSIONE_MIN, pianoGiorni, pianoDelGiorno, cambiaGiorno, quotaDelGiorno, giornoLocale, piuGiorni, quandoDa, istante, giornoDi, quotaOggi, ORE_PER_LIVELLO, livelloDa, giocatore,
     minutiNelGiorno, validaSessione, applicaOperazioni, gruppiUrgenza, pillolaQuando, timerCalcola, timerSalta, timerConcludi, ricontrolla, Coda, nuovoId,
   };
 }
