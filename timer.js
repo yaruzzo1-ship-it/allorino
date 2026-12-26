@@ -119,7 +119,7 @@ function iniziaTimer() {
       salvaTimer(); disegnaTimer();
     } }, 'Avvia')),
     h('div', { id: 't-vivo', hidden: true },
-      h('div', { class: 'fase' }, h('span', { class: 'badge-fase', 'aria-hidden': 'true' }, icona(icona_('libro')), icona(icona_('pausa'))), h('span', { id: 't-fase' })),
+      h('div', { class: 'fase' }, h('span', { class: 'badge-fase', 'aria-hidden': 'true' }, icona(icona_('libro')), icona(icona_('tazza'))), h('span', { id: 't-fase' })),
       h('div', { class: 'digiti', id: 't-cifre', role: 'timer' }), barra,
       h('p', { class: 'tenue', id: 't-ricontrolla', style: 'text-align:center;margin:0 0 8px', hidden: true }),
       h('div', { class: 'due' }, h('div', { class: 'stat' }, h('span', {}, 'Questa sessione'), h('b', { id: 't-sessione' })), h('div', { class: 'stat' }, h('span', {}, 'Oggi su questo corso'), h('b', { id: 't-oggi' }))),
@@ -189,7 +189,7 @@ function rigaSessione(x, giorno, s) {
   };
   return h('li', { class: 'aperta' }, h('div', { class: 'modifica-reg' },
     h('p', { class: 'corso-reg' }, nome, ' · ', h('b', { class: `tot-${coloreOre(x.minuti)}` }, ore(x.minuti))),
-    ...x.blocchi.map((b) => rigaBlocco(b)),
+    ...x.blocchi.map((b) => rigaBlocco(b)).reverse(), // il blocco partito per ultimo sta in alto
     h('div', { class: 'scelta' },
       h('button', { type: 'button', style: 'min-height:44px', onclick: () => { modificaAperta = ''; disegnaTimer(); } }, 'Chiudi'),
       h('button', { type: 'button', class: 'cestino', style: 'flex:2;display:flex;gap:6px;align-items:center;justify-content:center;font-weight:600', 'aria-label': 'Elimina la sessione', onclick: () => {

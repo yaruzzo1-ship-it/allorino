@@ -120,7 +120,7 @@ function h(tag, attrs = {}, ...figli) {
   e.append(...figli.flat().filter((f) => f != null && f !== false));
   return e;
 }
-const CERCHIO = '<svg viewBox="0 0 20 20"><path d="M4 10.5 8.5 15 16 6"/></svg>';
+const CERCHIO = '<svg viewBox="0 0 11 11"><path d="M10 1.5h1v1h-1zM9 2.5h2v1h-2zM8 3.5h2v1h-2zM0 4.5h1v1h-1zM7 4.5h2v1h-2zM0 5.5h2v1h-2zM6 5.5h2v1h-2zM1 6.5h2v1h-2zM5 6.5h2v1h-2zM2 7.5h4v1h-4zM3 8.5h2v1h-2z"/></svg>';
 // Icone a tratto (i simboli stanno in index.html): pennino = modifica, cestino = elimina, foglietto = c'è una nota, più = aggiungi.
 const icona_ = (id) => `<svg class="i" aria-hidden="true"><use href="#${id}"/></svg>`;
 const PENNA = icona_('penna'), CESTINO = icona_('cestino'), NOTA = icona_('nota'), PIU = icona_('piu'), CALENDARIO = icona_('calendario');

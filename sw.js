@@ -1,7 +1,7 @@
 // Cambia il numero a ogni modifica dell'app, altrimenti il telefono tiene la versione vecchia.
-const CACHE = 'allorino-v30';
-const FILE = ['./', 'index.html', 'logic.js', 'api.js', 'oggi.js', 'corsi.js', 'piano.js', 'timer.js', 'grafici.js', 'app.js', 'manifest.webmanifest',
-  'icon-192.png', 'icon-512.png', 'fonts/pixelify-sans-latin.woff2', 'fonts/pixelify-sans-latin-ext.woff2', 'fonts/vt323-latin.woff2'];
+const CACHE = 'allorino-v31';
+const FILE = ['./', 'index.html', 'logic.js', 'api.js', 'oggi.js', 'corsi.js', 'piano.js', 'timer.js', 'grafici.js', 'app.js', 'segni.js', 'scena.js', 'tema.css', 'manifest.webmanifest',
+  'icon-192.png', 'icon-512.png', 'punti.woff2', 'punti-grasso.woff2'];
 
 self.addEventListener('install', (e) => {
   // Se manca anche un solo file su GitHub la nuova versione non parte e il telefono resta alla vecchia: lo dico all'app, con i nomi.
