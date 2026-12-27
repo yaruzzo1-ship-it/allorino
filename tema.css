@@ -1,9 +1,9 @@
-/* Allorino tascabile: sette toni per scheda: cinque di blu, verde, arancione o viola, il rosso aranciato (--t5) e il giallo (--t6). Il rosso dice solo tre cose: scaduto, in pausa, elimina. Il giallo è quello che merita uno sguardo: scade presto, esame, voto, serie, tasto principale del timer. Di giorno il fondo è il tono più chiaro, di notte il più scuro.
+/* Allorino tascabile: sempre scura. Nel Timer ci sono anche il blu (--t7) e l'azzurro (--t8): cielo, acqua e, sotto, tutto quello che dice «stai studiando». Sette toni per scheda: cinque di blu, verde, arancione o viola, il rosso aranciato (--t5) e il giallo (--t6). Il rosso dice solo tre cose: scaduto, in pausa, elimina. Il giallo è quello che merita uno sguardo: scade presto, esame, voto, serie, tasto principale del timer. Di giorno il fondo è il tono più chiaro, di notte il più scuro.
    I grafici sono le immagini di Notion: qui non si toccano. Le icone (--s-…) le scrive crea-allorino.js in fondo a questo file. */
 @font-face { font-family: "Punti"; font-weight: 400 500; font-display: swap; src: url("punti.woff2") format("woff2"); }
 @font-face { font-family: "Punti"; font-weight: 600 900; font-display: swap; src: url("punti-grasso.woff2") format("woff2"); }
 
-:root { --t0: #0b1437; --t1: #1f3f98; --t2: #3f74dc; --t3: #92bdf7; --t4: #eef5ff; --t5: #cc3a12; --t6: #ffcf3f; }
+:root { --t7: #2459a8; --t8: #8fd0f7; --t0: #0b1437; --t1: #1f3f98; --t2: #3f74dc; --t3: #92bdf7; --t4: #eef5ff; --t5: #cc3a12; --t6: #ffcf3f; }
 :root:has(#s-corsi:not([hidden])) { --t0: #0b2413; --t1: #1f5c2d; --t2: #46933f; --t3: #a0d568; --t4: #f4fcdc; --t5: #cc3a12; --t6: #ffcf3f; }
 :root:has(#s-timer:not([hidden])) { --t0: #2f1005; --t1: #84300b; --t2: #d8641a; --t3: #fbbb7c; --t4: #fff3dc; --t5: #cc3a12; --t6: #ffcf3f; }
 :root:has(#s-grafici:not([hidden])) { --t0: #1c0a38; --t1: #4d2489; --t2: #8752cc; --t3: #c6a0f1; --t4: #f8efff; --t5: #cc3a12; --t6: #ffcf3f; }
@@ -23,7 +23,7 @@ h1, h2, button, summary, .gr, .cn, .sc, .fase, .conto, .giorno, .sett, .blocco h
 .voce, .corso h2, .piano-btn, .quota, .conto { font-family: system-ui, "Segoe UI", Roboto, sans-serif; }
 svg { shape-rendering: crispEdges; }
 ::selection { background: var(--pieno); color: var(--su); }
-.telefono { position: relative; }
+.telefono { position: relative; overflow-x: clip; } /* la scena va a passi di 3px: può sporgere di 1 o 2 */
 #app { background: var(--fondo) var(--sotto) 0 var(--sotto-y) / var(--sotto-l) repeat; image-rendering: pixelated; } /* il terreno della scena continua sotto le sezioni */
 #app :is(p, svg, img) { image-rendering: auto; }
 .telefono.scuro { background: var(--fondo); color: var(--testo); --sfondo: var(--fondo); --tenue: var(--t3); --bordo: var(--filo); }
@@ -31,8 +31,20 @@ svg { shape-rendering: crispEdges; }
 .schermo { position: relative; padding-top: 8px; }
 header { height: 220px; align-items: flex-start; gap: 7px; } /* il cielo della scena, sotto le scritte, è a tinta unita */
 header .logo { width: 48px; height: 48px; border-radius: 0; image-rendering: pixelated; }
-header h1 { font-size: 22px; line-height: 48px; letter-spacing: 0; font-weight: 700; }
-#attesa { position: absolute; top: 58px; right: 14px; font-size: 13px; line-height: 14px; white-space: nowrap; padding: 1px 5px; background: var(--fondo); font-weight: 600; } /* nella fascia di cielo libera sotto i tasti */
+header h1 { font-size: 22px; letter-spacing: 0; font-weight: 700; }
+/* sotto il titolo c'è il luogo della scena: si tocca (tutto il blocco, 48px) e si aprono le miniature */
+.titoli { position: relative; flex: 1; min-width: 0; height: 48px; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; } .titoli h1 { flex: none; font-size: 21px; line-height: 23px; }
+#luogo { min-height: 0; height: 21px; padding: 0 5px 0 6px; display: flex; align-items: center; gap: 6px; font-size: 13px; line-height: 21px; white-space: nowrap; background: var(--fondo); color: var(--testo); }
+#luogo::after { content: ""; position: absolute; inset: -4px 0 -3px -4px; } /* il bersaglio copre anche il titolo */
+#luogo::before { content: ""; order: 1; width: 8px; height: 6px; background: linear-gradient(currentColor 0 0) 0 0 / 8px 2px, linear-gradient(currentColor 0 0) 2px 2px / 4px 2px, linear-gradient(currentColor 0 0) 3px 4px / 2px 2px; background-repeat: no-repeat; } #luogo[aria-expanded="true"]::before { transform: scaleY(-1); }
+@media (max-width: 339px) { header { gap: 5px; } #luogo { padding: 0 3px; gap: 3px; font-size: 12px; } .chip { padding: 0 5px; } }
+#luoghi { margin: 2px 0 18px; } #luoghi h2 { margin: 0 0 8px; font-size: 14px; font-weight: 700; line-height: 18px; color: var(--testo); width: fit-content; background: var(--fondo); } #luoghi h2 ~ h2 { margin-top: 16px; }
+.luoghi { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.luoghi button { min-width: 0; padding: 0 0 5px; font-size: 13px; line-height: 18px; overflow: hidden; } .luoghi canvas { display: block; width: 100%; height: auto; margin-bottom: 4px; image-rendering: pixelated; }
+.fasi[hidden] { display: none; } .eventi { display: flex; flex-wrap: wrap; gap: 10px; } .eventi button { flex: 1 0 auto; max-width: 50%; min-height: 40px; padding: 0 9px; font-size: 13px; }
+#luoghi button { background: var(--fondo); color: var(--testo); } #luoghi button[aria-pressed="true"] { background: var(--pieno); color: var(--su); --l: var(--linea); --q: 3px; font-weight: 700; }
+#app[data-cielo="buio"] header { --testo: var(--t4); --fondo: var(--t0); --filo: var(--t2); --fuoco: var(--t5); color: var(--t4); } /* sulla Luna il cielo è nero anche di giorno: le scritte in testata diventano chiare */
+#attesa:empty { display: none; } #attesa { position: absolute; top: 58px; right: 14px; font-size: 13px; line-height: 14px; white-space: nowrap; padding: 1px 5px; background: var(--fondo); font-weight: 600; } /* nella fascia di cielo libera sotto i tasti */
 .chip { flex: none; white-space: nowrap; margin-top: 9px; padding: 0 7px; height: 30px; font: 700 15px/30px var(--gioco); border-radius: 0; }
 .chip, .chip.lv, .chip.fila { background: var(--testo); color: var(--fondo); }
 [style*="font-size:12px"] { font-size: 14px !important; }
@@ -154,7 +166,7 @@ button.cestino, button.cestino-pic { background: var(--t5); color: var(--t4); --
 .blocco-timer { display: grid; grid-template-columns: minmax(0, 1fr); } .blocco-timer > .scelta { margin-top: 12px; } .blocco-timer .scelta button { min-height: 52px; }
 .blocco-timer:has(#t-vivo:not([hidden])) { grid-template-columns: minmax(0, 1fr) 108px; gap: 0 12px; } .blocco-timer:has(#t-vivo:not([hidden])) > .scelta { margin: 0; } .blocco-timer:has(#t-vivo:not([hidden])) > .scelta button:not([aria-pressed="true"]) { display: none; } .blocco-timer:has(#t-vivo:not([hidden])) > .scelta .modo { flex-direction: row; } .blocco-timer > div:not(.scelta) { grid-column: 1 / -1; }
 #t-vivo { display: flex; flex-direction: column; } #t-vivo .due { order: 1; margin-top: 16px; } #t-vivo > .scelta { order: 2; } /* Pausa e Salta subito sotto le cifre: si toccano vedendo ancora la scena */
-#t-vivo { --q1: var(--fondo); --q2: var(--testo); --f1: var(--t3); --f2: var(--t0); --qb: var(--barra); padding-top: 14px; background: linear-gradient(var(--t3) 0 0) 24% 0 / 3px 16px no-repeat, linear-gradient(var(--t3) 0 0) 76% 0 / 3px 16px no-repeat; } /* il cartello appeso, come nella scena */ #t-vivo[data-fase="pausa"] { --q1: var(--t5); --q2: var(--t4); --f1: var(--t0); --f2: var(--t4); --qb: var(--t4); }
+#t-vivo { --q1: var(--fondo); --q2: var(--testo); --f1: var(--t7); --f2: var(--t4); --qb: var(--t8); padding-top: 14px; background: linear-gradient(var(--t3) 0 0) 24% 0 / 3px 16px no-repeat, linear-gradient(var(--t3) 0 0) 76% 0 / 3px 16px no-repeat; } /* il cartello appeso, come nella scena */ #t-vivo[data-fase="pausa"] { --q1: var(--t5); --q2: var(--t4); --f1: var(--t0); --f2: var(--t4); --qb: var(--t4); }
 #t-vivo .fase, #t-vivo[data-fase="pausa"] .fase { justify-content: center; margin: 14px 0 0; padding: 8px; font-size: 26px; line-height: 1.1; font-weight: 700; gap: 12px; background: var(--f1); color: var(--f2); }
 #t-vivo .digiti { background: var(--q1); color: var(--q2); } #t-vivo .barra { background: var(--q1); } #t-vivo #t-ricontrolla { background: var(--q1); color: var(--q2); font-size: 15px; }
 .badge-fase, #t-vivo[data-fase="pausa"] .badge-fase { width: 40px; height: 34px; border-radius: 0; background: none; color: inherit; }
