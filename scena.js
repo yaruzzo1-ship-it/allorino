@@ -111,7 +111,6 @@
   const tenui = () => (pagina ? [0, 1] : [4, 3]);
   const TRAME = { // i segni radi sotto le sezioni, all'aperto
     prato: [[[0, -1], [-1, 0], [1, 0], [0, 1]], [[0, 0], [1, 0], [2, 0]], [[-1, -1], [0, 0], [1, -1], [0, -1], [2, 0]]],
-    tegole: [[[0, 0], [1, 1], [2, 1], [3, 1], [4, 0]], [[0, 0], [1, 1], [2, 1], [3, 1], [4, 0]], [[0, 0]]],
     sabbia: [[[0, 0]], [[0, 0], [2, 1]], [[0, 0], [1, -1], [2, 0], [1, 1]]],
     neve: [[[0, 0]], [[0, -1], [-1, 0], [1, 0], [0, 1]], [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]]],
     crateri: [[[0, 0], [1, 0], [2, 0], [-1, 1], [3, 1], [0, 2], [1, 2], [2, 2]], [[0, 0], [1, 0]], [[0, 0]]],
@@ -170,7 +169,7 @@
   const nota = (x, y, c) => { box(x, y, 1, 4, c); box(x, y, 3, 1, c); box(x - 1, y + 3, 2, 2, c); };
   // ---- le fasi del giorno. All'aperto cambia tutta la scena, al chiuso quello che si vede dalla finestra; la testata resta scura
   const FASI = { adesso: 'Adesso', alba: 'Alba', giorno: 'Giorno', tramonto: 'Tramonto', notte: 'Notte' };
-  let sceltaFase = carica('luoghi-fase', 'adesso'), momento = 'notte';
+  let sceltaFase = 'adesso', momento = 'notte';
   function oraVera(d = new Date()) { // shortcut: alba e tramonto alla latitudine dell'Italia, a un quarto d'ora circa; se serve altrove, usare la posizione
     const g = (d - new Date(d.getFullYear(), 0, 1)) / 864e5, durata = 12 + 3.1 * Math.cos((g - 172) / 365 * Math.PI * 2), mezzodi = 11.17 - d.getTimezoneOffset() / 60, h = d.getHours() + d.getMinutes() / 60, a = mezzodi - durata / 2, t = mezzodi + durata / 2;
     return [h < a - .7 || h >= t + .7 ? 'notte' : h < a + 1 ? 'alba' : h < t - 1 ? 'giorno' : 'tramonto', (h - a) / durata];
@@ -277,14 +276,6 @@
     for (let j = 0; j < 5; j++) for (let i = -2; i <= 2; i++) { const a = x + i * 6 + (j & 1) * 3; if (Math.abs(a - x) < 12 - (j ? 0 : 5)) { p(a, TERRA - 33 + j * 4, 6); } }
     conBordo(() => { box(x - 11, TERRA - 9, 23, 4, scuro ? 3 : 2); }, 0);
     for (const s of [-15, 15]) { conBordo(() => { disco(x + s, TERRA - 15, 3, 5); box(x + s - 2, TERRA - 13, 5, 11, 5); }, 0); disco(x + s, TERRA - 15, 1, 6); }
-  }
-  function divano(x) { // due posti, basso, con l'uccellino ricamato sul cuscino
-    const [c, luce] = scuro ? [2, 3] : [3, 4], f = scuro ? 3 : 1;
-    conBordo(() => { for (const i of [-14, 30]) box(x + i, TERRA - 3, 2, 3, f); for (const i of [-14, 9]) { box(x + i + 2, TERRA - 23, 18, 1, c); box(x + i, TERRA - 22, 22, 15, c); } box(x + 8, TERRA - 20, 1, 14, c); }, 0);
-    box(x + 8, TERRA - 21, 1, 13, 0); for (const i of [-3, 20]) p(x + i, TERRA - 16, 0);
-    conBordo(() => { box(x - 14, TERRA - 9, 22, 5, luce); box(x + 9, TERRA - 9, 22, 5, luce); }, 0);
-    for (const s of [-17, 33]) { conBordo(() => { disco(x + s, TERRA - 12, 3, c); box(x + s - 2, TERRA - 10, 5, 8, c); }, 0); disco(x + s, TERRA - 12, 1, 6); }
-    conBordo(() => { box(x + 15, TERRA - 20, 15, 11, 7); box(x + 16, TERRA - 21, 13, 13, 7); }, 0); figura(['..oo......', '.oyoo.....', 'goooo...oo', '..rroooooo', '..rrooooo.', '...rrooo..', '....l.l...'], x + 17, TERRA - 18, { o: 8, y: 0, g: 6, r: 5, l: 6 }); for (const [i, j] of [[16, -20], [28, -20], [16, -10], [28, -10]]) p(x + i, TERRA + j, 6);
   }
   function berger(x) { // la poltrona con le orecchie, di profilo verso il fuoco
     const B = lato(x, -1), f = scuro ? 3 : 1, c = 5; conBordo(() => {
@@ -396,6 +387,151 @@
   // ---- i luoghi: cinque per scheda. `fondo` disegna; `buio` vuol dire cielo nero anche di giorno, `casco` che non c'è aria, `fuori` che passano anche satelliti e comete, `trama` quello che continua sotto la pagina.
   const bordo = () => (luogo().bordo ? luogo().bordo() : Infinity), limite = () => Math.min(L - 14, bordo() - 7); // dove finisce il pontile o lo scafo; fin dove cammina
   const osta = () => Math.round(L * .34); // in Oggi c'è sempre qualcosa da saltare, qui
+  // ---- la strada davanti al caffè. Tutto ritagliato nel vetro x0…x1, y0…or.
+  function strada(x0, x1, y0, or) {
+    const n = momento === 'notte', sera = n || momento === 'tramonto', al = momento === 'alba', w = x1 - x0, luce = sera ? 6 : 7, t = tic;
+    const b = (x, y, l, h, c) => { x = Math.round(x); y = Math.round(y); for (let j = 0; j < h; j++) for (let i = 0; i < l; i++) if (x + i >= x0 && x + i < x1 && y + j >= y0 && y + j < or) p(x + i, y + j, c); };
+    const fig = (r, x, y, k) => r.forEach((s, j) => [...s].forEach((q, i) => { if (q !== '.') b(x + i, y + j, 1, 1, k[q]); }));
+    const strd = or - 5, g = x0 + Math.round(w * .44); // dove comincia il marciapiede; il vicolo in mezzo
+    // in fondo al vicolo: il campanile e i tetti lontani
+    const lon = n ? 1 : 3; b(g - 4, strd - 15, 16, 15, lon); b(g + 1, strd - 23, 6, 23, n ? 2 : 4); b(g + 5, strd - 23, 2, 23, lon); b(g, strd - 24, 8, 1, n ? 3 : 2); [5, 3, 1].forEach((l, k) => b(g + 4 - (l >> 1) - (l > 4 ? 0 : 0), strd - 25 - k, l, 1, 5)); b(g + 2, strd - 21, 3, 4, n ? 0 : 1); b(g + 3, strd - 20, 1, 2, 6); b(g + 2, strd - 14, 3, 3, 4); b(g + 3, strd - 13, 1, 1, 0);
+    // il palazzo di sinistra: cornicione, persiane, balcone con i gerani
+    const pa = n ? 2 : al ? 3 : 4, om = n ? 1 : al ? 2 : 3, per = n ? 0 : 7, fa = g - 5; b(x0, strd - 26, fa - x0, 26, pa); b(x0, strd - 27, fa - x0 + 2, 1, n ? 3 : 2); b(x0, strd - 28, fa - x0 + 1, 1, 5); b(fa - 1, strd - 26, 1, 26, om);
+    for (let k = 0, x = fa - 8; x > x0 - 6; x -= 10, k++) for (const [r, y] of [[0, strd - 23], [1, strd - 13]]) { const acc = sera && caso(k * 3 + r + 2) > .35; b(x, y, 4, 7, acc ? 6 : n ? 0 : 7); if (!acc) b(x, y, 2, 2, 8); b(x + 1.5, y, 1, 7, om); b(x - 2, y, 2, 7, per); b(x + 4, y, 2, 7, per); for (let j = 1; j < 7; j += 2) { b(x - 2, y + j, 2, 1, n ? 7 : 8); b(x + 4, y + j, 2, 1, n ? 7 : 8); } if (al && caso(k * 5 + r * 3) > .45) for (let j = 0; j < 7; j++) b(x, y + j, 4, 1, j & 1 ? 8 : 7); else if (al && caso(k + r) > .5) b(x, y, 4, 7, 6); b(x - 2, y + 7, 8, 1, om); if (r) { b(x - 3, y + 7, 10, 1, n ? 3 : 2); for (let i = 0; i < 9; i += 2) { b(x - 3 + i, y + 5 + (i & 2) / 2, 1, 1, i % 4 ? 5 : 6); } } }
+    // la bottega di destra: mattoni, tenda a righe, vetrina con i fiori
+    const q0 = g + 13, mu = n ? 1 : 2, fu = n ? 2 : 1; b(q0, strd - 23, x1 - q0, 23, mu); for (let y = strd - 22; y < strd - 11; y += 2) for (let x = q0 + (y & 2); x < x1; x += 5) b(x, y, 2, 1, fu); b(q0 - 1, strd - 24, x1 - q0 + 1, 1, n ? 3 : 4); b(q0 - 1, strd - 25, x1 - q0 + 1, 1, 5);
+    for (let k = 0, x = q0 + 3; x < x1; x += 9, k++) { b(x - 1, strd - 22, 6, 8, n ? 3 : 4); b(x, strd - 21, 4, 6, sera && k !== 1 ? 6 : n ? 0 : 7); if (!sera) b(x, strd - 21, 2, 2, 8); b(x + 2, strd - 21, 1, 6, n ? 3 : 4); }
+    b(q0 + 1, strd - 9, x1 - q0, 9, sera ? 6 : 8); b(q0 + 1, strd - 3, x1 - q0, 3, n ? 0 : 1); b(q0 + 12, strd - 9, 1, 9, fu); b(q0 + 13, strd - 9, 5, 9, n ? 2 : 1); b(q0 + 14, strd - 8, 3, 4, luce); b(q0 + 17, strd - 4, 1, 1, 6);
+    for (let i = 0; i < x1 - q0 + 1; i++) { const c = (i >> 1) & 1 ? 4 : 5; b(q0 - 1 + i, strd - 12, 1, 3, c); if ((i >> 1) & 1 || i % 4 < 1) b(q0 - 1 + i, strd - 9, 1, 1, c); }
+    for (let k = 0; k < 4; k++) { b(q0 + 2 + k * 2.6, strd - 4, 2, 1, n ? 3 : 2); b(q0 + 2 + k * 2.6, strd - 6 + (k & 1), 2, 2, [5, 6, 4, 5][k]); }
+    // marciapiede, cordolo e sampietrini
+    b(x0, strd, w, 1, n ? 3 : 4); b(x0, strd + 1, w, 5, n ? 1 : 3); for (let y = strd + 2, r = 0; y < or; y += 2, r++) for (let x = x0 + r % 2 * 2; x < x1; x += 4) b(x, y, 2, 1, n ? 2 : 2);
+    if (al) { // il sole basso arriva dal vicolo: orla d'oro gli spigoli, allunga una striscia sulla strada; la bottega sta alzando la serranda
+      b(fa - 1, strd - 26, 1, 26, 6); b(g + 6, strd - 23, 1, 20, 6); b(q0, strd - 23, 1, 14, 6); for (let y = 0; y < 5; y++) b(g - 3 - y * 2, strd + 1 + y, 15 + y * 3, 1, y & 1 ? 6 : 4);
+      b(q0 + 1, strd - 9, x1 - q0, 6, 6); const su = 4 + (t >> 7) % 2; for (let y = 0; y < su; y++) b(q0 + 1, strd - 9 + y, x1 - q0, 1, y & 1 ? 2 : 3);
+    }
+    // il lampione, con l'alone la sera
+    const lx = g + 10; b(lx, strd - 17, 1, 18, n ? 3 : 0); b(lx - 1, strd, 3, 1, n ? 3 : 0); b(lx - 1, strd - 21, 3, 3, sera ? 6 : 4); b(lx - 1, strd - 22, 3, 1, n ? 3 : 0); b(lx, strd - 23, 1, 1, n ? 3 : 0); b(lx - 2, strd - 18, 5, 1, n ? 3 : 0); if (sera) for (let a = 0; a < 16; a++) if ((a + (t >> 4)) % 2) b(lx + Math.cos(a * Math.PI / 8) * 5, strd - 19.5 + Math.sin(a * Math.PI / 8) * 5, 1, 1, 6);
+    // chi passa: una bici, una signora con il cane, il tram. Uno alla volta.
+    const giro = t % 900, bici = giro < 260, tram = giro >= 600; const a = bici ? giro : tram ? giro - 600 : giro - 260;
+    if (bici) { const x = x0 - 12 + a * .36, k = t >> 1 & 1; fig(['....hh.....', '....ss.....', '...rrr.....', '...rrrrm...', '...rr..m...', '..jjj.mm...', '.ooj.ooom..', 'o..oj..o..o', 'o.oo...o..o', '.oo.....oo.'], x, or - 11, { h: 0, s: n ? 3 : 4, r: 5, m: n ? 4 : 0, j: 7, o: n ? 4 : 0 }); b(x + (k ? 1 : 2), or - 3, 1, 1, 6); b(x + (k ? 9 : 8), or - 3, 1, 1, 6); }
+    else if (tram) { const x = x1 + 4 - a * .55; b(x, or - 16, 40, 13, 5); b(x, or - 16, 40, 1, 4); b(x, or - 9, 40, 1, 4); for (let i = 2; i < 38; i += 6) { b(x + i, or - 14, 4, 4, sera ? 6 : 8); if (caso(i) > .5) { b(x + i + 1, or - 12, 2, 2, 0); } } b(x + 17, or - 14, 5, 11, 4); b(x + 18, or - 13, 3, 9, sera ? 6 : 7); b(x - 1, or - 14, 1, 9, 4); b(x - 1, or - 6, 1, 1, 6); for (const i of [5, 9, 28, 32]) b(x + i, or - 3, 3, 2, 0); b(x + 19, or - 19, 1, 3, n ? 3 : 0); b(x, or - 19, 40, 1, n ? 3 : 0); }
+    else { const x = x1 + 3 - a * .24, k = t >> 2 & 1; fig(['.vvvvvvv.', 'vvvvvvvvv', 'v.v.o.v.v', '....o.hh.', '....o.sh.', '....crcc.', '.....ccc.', '.....ccc.'], x, or - 13, { v: 6, o: n ? 4 : 0, h: 0, s: n ? 3 : 4, r: 5, c: n ? 8 : 7 }); b(x + (k ? 5 : 6), or - 5, 1, 3, 0); b(x + (k ? 7 : 6), or - 5, 1, 3, 0); fig(k ? ['o...o', 'oooo.', 'o..o.'] : ['o...o', 'oooo.', '.oo..'], x - 7, or - 5, { o: n ? 4 : 1 }); for (let i = 0; i < 4; i++) b(x - 3 + i * 2, or - 5 - i * .7, 1, 1, 5); }
+  }
+  const bancoCaffe = (m) => { // il dentro: bancone, macchina, mensole e lavagna
+    const [banco, bordo] = scuro ? [2, 3] : [1, 0];
+    box(-2, 43, 28, TERRA - 43, banco); box(-2, 41, 30, 2, bordo); box(-2, TERRA - 2, 28, 2, scuro ? 1 : 0); box(1, 46, 22, 14, bordo); box(2, 47, 20, 12, scuro ? 0 : 4); box(2, 52, 20, 1, bordo);
+    for (const x of [3, 10, 17]) figura(['.66..', '6226.', '6..66'], x, 49, { 6: 6, 2: 2 }); for (const [x, c] of [[3, 5], [9, scuro ? 3 : 1], [15, 5]]) { box(x, 55, 5, 4, c); box(x, 55, 5, 1, scuro ? 4 : 3); p(x + 2, 54, 5); }
+    [6, 8, 8].forEach((w, j) => box(10 - w, 26 + j, w * 2 + 1, 1, j ? bordo : 6)); box(2, 28, 17, 13, bordo); box(3, 29, 15, 5, 5); box(5, 30, 4, 3, 4); p(7, 31, 0); p(12, 31, 6); p(15, 31, 6); box(3, 35, 15, 6, scuro ? 1 : 3); box(6, 34, 2, 3, bordo); box(13, 34, 2, 3, bordo); for (const i of [5, 12]) box(i, 38, 4, 3, 4); if (tic & 8) p(7, 37, bordo); for (const i of [4, 8, 12]) box(i, 23, 3, 3, scuro ? 4 : 2); fumo(18, 37, scuro ? 3 : 2);
+    for (const y of [46, 57]) { box(L - 18, y, 20, 1, bordo); for (const x of [L - 17, L - 3]) box(x, y + 1, 1, 2, bordo); } for (let k = 0; k < 3; k++) { const c = [5, 6, 4][k]; if (!k) { box(L - 17, 41, 4, 5, c); p(L - 13, 42, c); p(L - 13, 44, c); } box(L - 16 + k * 6, 50, 5, 7, scuro ? 3 : 1); box(L - 15 + k * 6, 52, 3, 4, [scuro ? 1 : 0, 6, 5][k]); box(L - 15 + k * 6, 49, 3, 1, 5); }
+  };
+  const CAFFE = { nome: 'Caffè', vista: 'finestra', cielo: { alba: [8, 3, 3, 3, 6], giorno: [8], tramonto: [7, 5, 6], notte: [0, 7] }, orologio: () => [L - 13, 27, 8, 'muro'], fondo(m) {
+    const [bordo, chiaro] = scuro ? [3, 1] : [0, 3]; box(0, 56, L, 1, chiaro); for (let x = 4; x < L; x += 8) box(x, 57, 1, TERRA - 57, chiaro);
+    const x0 = 29, x1 = L - 25, y0 = 22, or = 54; box(x0 - 2, y0 - 2, x1 - x0 + 4, or - y0 + 4, scuro ? 2 : 1); const al = momento === 'alba'; vetro(x0, y0, x1 - x0, or - y0, x0 + Math.round((x1 - x0) * (al ? .53 : .62)), y0 + (al ? 9 : 6), al ? 5 : 3); strada(x0, x1, y0, or);
+    const met = x0 + Math.round((x1 - x0) * .72); box(met, y0, 1, or - y0, scuro ? 2 : 1); for (let i = 0; i < 6; i++) if (momento !== 'notte') { p(met + 4 + i, y0 + 9 - i, 4); p(met + 6 + i, y0 + 10 - i, 4); } // il montante e un riflesso
+    for (let x = x0 - 3; x < x1 + 3; x++) { const c = (x - x0 + 60) % 8 < 4 ? 5 : 4; box(x, 18, 1, 5, c); if ((x - x0 + 60) % 4 > 0 && (x - x0 + 60) % 4 < 3) p(x, 23, c); } box(x0 - 3, 18, x1 - x0 + 6, 1, scuro ? 3 : 1); // la tenda della vetrina, con le onde
+    box(x0 - 3, or, x1 - x0 + 6, 2, bordo); box(x0 - 3, or + 2, x1 - x0 + 6, 1, scuro ? 1 : 0); // il davanzale
+    for (const [x, c] of [[x1 - 6, 5], [x1 - 12, 6]]) { box(x, or - 3, 4, 3, scuro ? 3 : 1); box(x + 1, or - 6, 1, 3, 2); box(x + 2, or - 5, 1, 2, 2); box(x, or - 7, 2, 2, c); p(x + 3, or - 6, c); } // i vasetti
+    bancoCaffe(m); uccellino(L - 8, 46);
+  }, pausa: { x: (m) => m - 8, retro(m) { // la panca imbottita sotto la vetrina: lo schienale resta basso, così dietro si vede la strada
+    const [c, luce, f] = scuro ? [5, 4, 3] : [5, 4, 1], a = m - 27, w = 54;
+    conBordo(() => { for (const x of [a + 2, m - 1, a + w - 4]) box(x, TERRA - 3, 2, 3, f); box(a, TERRA - 16, w, 9, c); box(a + 1, TERRA - 17, w - 2, 1, c); box(a - 1, TERRA - 8, w + 2, 5, luce); }, 0);
+    for (let x = a + 6, k = 0; x < a + w - 2; x += 7, k++) { box(x, TERRA - 16, 1, 8, 1); p(x - 3, TERRA - 13, 6); } box(a - 1, TERRA - 5, w + 2, 1, 3); // il trapuntato con i bottoni, il bordo del sedile
+    conBordo(() => { box(m + 11, TERRA - 19, 12, 11, 7); }, 0); figura(['..oo....', '.oyoo..o', 'gooooooo', '..rroooo', '..rrooo.', '...l.l..'], m + 13, TERRA - 17, { o: 8, y: 0, g: 6, r: 5, l: 6 }); // il cuscino con l'uccellino
+    const x = m + 36, y = TERRA - 14; conBordo(() => { [7, 8, 7].forEach((l, j) => box(x - l, y + j, l * 2 + 1, 1, scuro ? 3 : 2)); box(x - 1, y + 3, 2, 9, scuro ? 2 : 1); box(x - 4, TERRA - 2, 8, 2, scuro ? 2 : 1); }, 0); // il tavolino tondo
+    box(x - 7, y - 1, 9, 1, 4); conBordo(() => figura(['......r', '....444', '..44555', '4455444', '4444555'], x - 6, y - 6, { r: 5, 4: 4, 5: 5 }), 0); box(x + 4, y - 4, 3, 4, 7); p(x + 5, y - 6, 5); p(x + 4, y - 5, 2); p(x + 6, y - 7, 6); p(x + 5, y - 5, 2); // la fetta di torta e un fiore nel vasetto
+  } } };
+
+  // ---- la stazione. La passerella sta più in alto (cima 55), così sotto si vedono lo spazio e la Terra che gira.
+  const PONTE = 53;
+  function terraSotto() {
+    const cx = L * .62, r = 250, cy = 61 + r; for (let x = 0; x < L; x++) { const top = Math.round(cy - Math.sqrt(r * r - (x - cx) ** 2)); if (top - 3 >= ALTA) continue; p(x, top - 3, (x + (tic >> 3)) % 3 ? 1 : 0); p(x, top - 2, 1); p(x, top - 1, 2); p(x, top, 4);
+      for (let y = top + 1; y < ALTA; y++) { const u = x - cx + tic * .14, v = (y - top) * 1.6, terre = Math.sin(u * .07 + Math.sin(v * .5) * .5) + Math.sin(u * .17 + 1 + v * .12) * .7, nubi = Math.sin(u * .1 + tic * .004 + Math.sin(v * .9) * 1.1) + Math.sin(v * 1.3 + u * .03); p(x, y, nubi > 1.45 ? 4 : terre > .75 ? 3 : terre > .62 ? 2 : (x + y) % 2 && y - top > 5 ? 1 : 2); if (terre > .95 && nubi < 1 && caso(Math.floor(u) * 7 + y) > .9) p(x, y, 6); } }
+  }
+  const ORBITA = { nome: 'Orbita', spazio: true, fuori: true, bordo: () => Math.round(L * .46), casco: true, trama: 'stelle', cima: () => PONTE, fondo(cima) {
+    viaLattea(); cadente(); terraSotto(); const w = Math.round(L * .46), y = PONTE;
+    // il braccio con i pannelli solari, oltre la fine della passerella
+    const px = w + 6; box(w, y + 4, 42, 1, 3); for (let x = w + 1; x < w + 40; x += 3) p(x, y + 3 + ((x - w) / 3 & 1) * 2, 2);
+    for (let k = 0; k < 2; k++) for (const s of [-1, 1]) { const x = px + 2 + k * 17, y1 = s < 0 ? y - 4 : y + 6; box(x, y1, 15, 7, 3); box(x + 1, y1 + 1, 13, 5, 1); for (let i = 3; i < 13; i += 3) box(x + i + 1, y1 + 1, 1, 5, 3); box(x + 1, y1 + 3, 13, 1, 2); const l = (tic >> 1) % 60 - k * 6; if (l >= 0 && l < 13) for (let j = 0; j < 5; j++) if (l - j >= 0) p(x + 1 + l - j, y1 + 1 + j, 4); }
+    // il modulo abitato, con il portello acceso, l'oblò e la parabola
+    conBordo(() => { box(-2, y - 24, 14, 24, 3); box(12, y - 22, 2, 22, 3); box(14, y - 19, 1, 16, 2); box(-2, y - 24, 14, 2, 4); box(-2, y - 14, 14, 1, 2); box(-2, y - 3, 15, 3, 2); }, 0);
+    for (let j = -5; j <= 5; j++) for (let i = -5; i <= 5; i++) { const d = Math.hypot(i, j); if (d < 5.4) p(5 + i, y - 8 + j, d > 4.3 ? 1 : d > 3.4 ? 4 : 6); } box(5, y - 11, 1, 7, 5); box(2, y - 8, 7, 1, 5); // il portello, con la ruota
+    box(1, y - 21, 4, 4, 0); box(2, y - 20, 2, 2, 6); box(7, y - 20, 4, 2, 5); box(7, y - 18, 4, 1, 4); // l'oblò e la bandierina
+    box(4, y - 28, 1, 4, 3); for (let i = -4; i <= 4; i++) p(4 + i, y - 29 - Math.round(i * i / 6), 4); p(4, y - 31, 5); box(11, y - 28, 1, 4, 3); p(11, y - 29, tic & 16 ? 5 : 2); // la parabola e la luce rossa
+    // la passerella: ringhiera, scafo con le luci, nome, attracco in fondo
+    for (let x = 18; x < w; x += 9) box(x, y - 8, 1, 8, 2); box(15, y - 9, w - 15, 1, 3); box(15, y - 5, w - 15, 1, 1);
+    conBordo(() => { box(-2, y, w + 2, 8, 3); box(-2, y, w + 2, 1, 4); box(-2, y + 7, w + 2, 1, 2); box(w, y + 1, 3, 7, 2); box(w + 3, y + 2, 2, 5, 4); }, 0); for (let x = w - 9; x < w; x++) box(x, y + 1, 1, 1, (x >> 1) & 1 ? 6 : 0); // le strisce del bordo
+    scritta('ALLORO 1', 3, y + 2, 0); for (let x = 38; x < w - 2; x += 6) { box(x, y + 3, 3, 3, 0); box(x, y + 3, 2, 2, (x + (tic >> 5)) % 4 ? 6 : 4); }
+    for (const x of [8, w - 12]) { box(x, y + 8, 5, 2, 2); box(x + 1, y + 10, 3, 1, 3); if ((tic + x * 3) % 90 < 14) for (let j = 0; j < 4; j++) p(x + 2 + (j & 1 ? 1 : -1) * (tic >> 1 & 1), y + 12 + j, j < 2 ? 6 : 4); } // gli ugelli che correggono l'assetto
+    telescopio(cima);
+  } };
+
+  // ---- la Luna e Saturno girano. Ogni punto del disco diventa longitudine e latitudine, come su una sfera vera.
+  const gr = Math.PI / 180, MARI = [[-18, 34, 17, 14], [18, 28, 11, 10], [30, 8, 13, 11], [58, 17, 7, 6], [-52, 20, 17, 25], [-20, -20, 14, 10], [-40, -24, 7, 6], [36, -15, 8, 7], [50, -5, 9, 8], [148, 26, 8, 7], [-95, -20, 8, 8], [172, -40, 15, 9]],
+    CRATERI = [[-11, -43, 5], [-20, 10, 4], [-38, 8, 3], [100, -8, 5], [125, 20, 4], [-128, 5, 6], [-155, 38, 5], [-120, -45, 5], [140, -20, 5], [80, 42, 4], [-75, 50, 4], [175, 5, 5], [70, -45, 5], [-160, -15, 4]]; // longitudine, latitudine, ampiezza: i mari veri della faccia visibile, crateri dall'altra parte
+  const dista = (a, b) => ((a - b + 540) % 360 + 360) % 360 - 180;
+  function lunaGira(gx, gy) {
+    const R = 12.4, giro = tic; for (let j = -12; j <= 12; j++) for (let i = -12; i <= 12; i++) { if (Math.hypot(i, j) >= R) continue; const lat = Math.asin(-j / R) / gr, lon = Math.asin(Math.max(-1, Math.min(1, i / Math.sqrt(R * R - j * j)))) / gr - giro; let c = 4;
+      for (const [a, b, l, h] of MARI) if ((dista(lon, a) / l) ** 2 + ((lat - b) / h) ** 2 < 1) c = 3;
+      for (const [a, b, l] of CRATERI) { const u = dista(lon, a) * Math.cos(lat * gr), v = lat - b, d = Math.hypot(u, v); if (d < l * 1.15) c = v > 0 ? 2 : 3; else if (d < l * 1.9 && c === 3) c = 4; }
+      if (Math.hypot(i + 4, j + 3) > 12) c = c === 4 ? 2 : 1; p(gx + i, gy + j, c); }
+  }
+  function saturnoGira(gx, gy) {
+    const R = 11.4, giro = tic * 1.6, k = .25, an = (dav) => { for (let a = 0; a < 260; a++) { const u = a / 130 * Math.PI; for (const [q, c, v] of [[1, 4, .085], [.93, 3, .094], [.8, 2, .11], [.74, 2, .12]]) { const i = Math.cos(u) * 21.5 * q, j = Math.sin(u) * 5.4 * q; if ((j > 0) !== dav) continue; const nodo = Math.sin((u - tic * v) * 3 + q * 9) > .992; if (!dav && i > 4 && i < 13 && Math.abs(i) < R + 3) { p(gx + i, gy + j - i * k, 1); continue; } p(gx + i, gy + j - i * k, nodo && q > .85 ? 6 : c); } } }; // l'anello, con i grani che corrono più svelti all'interno e l'ombra del pianeta dietro
+    an(false);
+    for (let j = -11; j <= 11; j++) for (let i = -11; i <= 11; i++) { if (Math.hypot(i, j) >= R) continue; const v = j + i * k, lat = v / R, lon = Math.asin(Math.max(-1, Math.min(1, (i - v * k) / Math.sqrt(Math.max(1, R * R - v * v))))) / gr - giro; const onda = Math.sin(lon * gr * 5 + Math.floor(v / 3) * 2) * .5, f = ((v + onda + 20) % 6 + 6) % 6; let c = f < 2 ? 3 : 5;
+      if ((dista(lon, 40) / 26) ** 2 + ((lat - .38) / .13) ** 2 < 1) c = 4; if ((dista(lon, -120) / 18) ** 2 + ((lat + .36) / .1) ** 2 < 1) c = 6; if ((dista(lon, 170) / 14) ** 2 + ((lat - .1) / .09) ** 2 < 1) c = 4; if (lat < -.82) c = 2; // le tempeste, che passano; il polo più scuro
+      if (Math.abs(v - 4.6) < .8 && v > 0) c = 2; if (Math.hypot(i + 4, j + 3) > 12) c = c === 5 ? 2 : c === 3 || c === 4 ? 2 : c; p(gx + i, gy + j, c); }
+    an(true);
+  }
+
+  // ---- il prato delle mongolfiere. All'alba si gonfiano, di giorno volano, al tramonto rientrano, di notte si accendono col bruciatore.
+  const spicchi = (i, w, n) => Math.min(n - 1, Math.floor((Math.asin(Math.max(-1, Math.min(1, i / (w + .5)))) / Math.PI + .5) * n)); // gli spicchi si stringono verso i lati: così il pallone è tondo
+  function pallone(cx, y, r, n, tinte, fascia, orlo) { // y: la cima; torna dov'è la bocca
+    const h = Math.round(r * 2.25), largo = (j) => { const t = j / h; return t < .45 ? r * Math.sqrt(1 - (1 - t / .45) ** 2) : r * (1 - .74 * ((t - .45) / .55) ** 1.7); };
+    conBordo(() => { for (let j = 1; j <= h; j++) { const w = Math.round(largo(j)); for (let i = -w; i <= w; i++) { const k = spicchi(i, w, n); p(cx + i, y + j, fascia !== undefined && Math.abs(j - h * .47) < r * .16 ? fascia : tinte[k % tinte.length]); } } }, orlo);
+    return y + h;
+  }
+  function cesta(cx, y, w, h, orlo) { conBordo(() => box(cx - (w >> 1), y, w, h, 6), orlo); box(cx - (w >> 1), y, w, 1, 5); for (let j = 2; j < h; j += 2) for (let i = j >> 1 & 1; i < w; i += 2) p(cx - (w >> 1) + i, y + j, scuro ? 5 : 2); }
+  const MONGOLFIERE = { nome: 'Mongolfiere', sosta: .52, vista: 'fuori', fuori: true, trama: 'prato', fondo() {
+    cielo([.42, 37], [.5, 45]); passaggi();
+    const n = momento === 'notte', al = momento === 'alba', tr = momento === 'tramonto', orlo = n ? 1 : 0, fune = n ? 3 : 0, G = Math.round(L * .77), s = osta();
+    const fuoco = (sfaso, ogni = 74) => (tic + sfaso) % ogni < 26; // il bruciatore va a colpi
+    // quelle in volo: di giorno alte, al tramonto basse, all'alba appena alzate. Di notte non si vola
+    if (!n) for (const [q, y, r, tinte, k] of [[.12, al ? 34 : tr ? 32 : 24, 6, [1, 6, 1, 6, 1], 0], [al ? .62 : .55, al ? 26 : tr ? 25 : 22, 4, [5, 4, 5], 30]]) { const x = Math.round(L * q + Math.sin(tic * .011 + k) * 5), a = Math.round(y + Math.sin(tic * .03 + k) * 1.6), b = pallone(x, a, r, tinte.length, tinte, undefined, 0); p(x - 1, b + 1, 0); p(x + 1, b + 1, 0); box(x - 1, b + 2, 3, 2, 0); if (fuoco(k * 2, 110)) p(x, b + 1, 6); }
+    // le colline: una lontana, una vicina con i filari, il casale e i cipressi
+    const lon = (x) => Math.round(55 - 3 * Math.sin(x * .045 + .6) - 1.2 * Math.sin(x * .11)), vic = (x) => Math.round(61 - 2.5 * Math.sin(x * .036 + 2.6));
+    for (let x = 0; x < L; x++) { const y = lon(x); box(x, y, 1, ALTA - y, n ? 1 : 3); if (n) p(x, y, 2); else p(x, y, tr || al ? 2 : 2); }
+    const c = Math.round(L * .53), t = lon(c) + 1; box(c, t - 5, 9, 6, n ? 2 : 4); for (let k = 0; k < 3; k++) box(c - 1 + k, t - 6 - k, 11 - k * 2, 1, 5); box(c + 2, t - 3, 2, 2, n || tr ? 6 : 1); box(c + 6, t - 3, 2, 2, n || al ? 6 : 1); // il casale
+    for (const [d, h] of [[-5, 9], [-9, 7], [12, 10], [16, 8]]) { const x = c + d, y = lon(x) + 1; for (let j = 0; j < h; j++) box(x - (j > 1 && j < h - 1 ? 1 : 0), y - h + j, j > 1 && j < h - 1 ? 3 : 1, 1, n ? 2 : 1); }
+    if (al) for (let k = 0; k < 7; k++) { const l = 14 + caso(k) * 16; box((caso(k + 9) * L + tic * .05 * (k & 1 ? 1 : -1) + 99 * L) % (L + 30) - 30, 54 + k % 4 * 2, l, 1, 4); } // la nebbia
+    for (let x = 0; x < L; x++) { const y = vic(x); box(x, y, 1, ALTA - y, n ? 1 : 2); p(x, y, n ? 2 : 1); if (x % 6 < 3) for (let j = y + 2; j < TERRA; j += 2) p(x + (j & 2), j, n ? 0 : 1); }
+    if (momento === 'giorno') rondini(1);
+    // di notte, sulla collina, altre due che si accendono a turno
+    if (n) for (const [q, k] of [[.1, 20], [.33, 50]]) { const on = fuoco(k, 90), x = Math.round(L * q), y = lon(x) - 14; pallone(x, y, 5, 5, on ? [5, 6, 4, 6, 5] : [1, 2, 1, 2, 1], undefined, on ? 5 : 2); box(x - 1, y + 13, 3, 2, on ? 6 : 2); }
+    // il prato
+    box(0, TERRA, L, 1, n ? 3 : 1); box(0, TERRA + 1, L, 3, n ? 1 : 2); for (let x = 1; x < L; x += 3) { const q = caso(x + 2); if (q > .5) box(x, TERRA - 1 - (q > .8), 1, 1 + (q > .8), n ? 3 : 1); if (q < .16) p(x, TERRA - 1, q < .08 ? 6 : 5); } sfuma(TERRA + 4, n ? 1 : 2);
+    // la manica a vento
+    const m = L - 14; box(m, TERRA - 27, 1, 27, fune); for (let k = 0; k < 11; k++) { const h = 5 - (k >> 2), y = TERRA - 27 + Math.sin(tic * .16 - k * .45) * k * .14 + k * .2; box(m + 1 + k, y, 1, h, (k >> 1) % 2 ? 4 : 5); }
+    // quella grande
+    if (al) { // si sta gonfiando: è ancora coricata, e respira
+      const x0 = G - 12, y0 = TERRA - 9 + 0, fiato = Math.sin(tic * .07) * .8; conBordo(() => { for (let i = 0; i < 36; i++) { const u = i / 35, w = Math.round((u < .6 ? 2.4 + 7 * Math.sin(u / .6 * Math.PI / 2) : 9.4 * Math.sqrt(Math.max(0, 1 - ((u - .6) / .4) ** 2))) + fiato * Math.sin(u * Math.PI)); for (let j = -w; j <= w; j++) { const yy = y0 + j; if (yy < TERRA) p(x0 + i, yy, Math.abs(u - .55) < .07 ? 6 : spicchi(j, w, 5) % 2 ? 4 : 5); } } }, 0);
+      const b = x0 - 13; conBordo(() => box(b, TERRA - 11, 7, 9, 6), 0); box(b + 6, TERRA - 11, 1, 9, 5); for (let j = 1; j < 9; j += 2) for (let i = j >> 1 & 1; i < 6; i += 2) p(b + i, TERRA - 11 + j, 2); linea(b + 7, TERRA - 11, x0, y0 - 3, 1, 0); linea(b + 7, TERRA - 3, x0, y0 + 3, 1, 0); // la cesta rovesciata
+      if (fuoco(0, 60)) { const l = 5 + (tic & 1); for (let i = 0; i < l; i++) box(b + 8 + i, y0 - (i < 3 ? 1 : 0), 1, i < 3 ? 3 : 1, i < 2 ? 4 : i < 4 ? 6 : 5); }
+    } else {
+      const su = tr ? 0 : Math.round(1 + Math.sin(tic * .035) * 1.2), on = n && fuoco(0), y = TERRA - 48 - su, tinte = n ? (on ? [5, 6, 5, 4, 5, 6, 5] : [5, 3, 5, 3, 5, 3, 5]) : [5, 4, 5, 4, 5, 4, 5];
+      const b = pallone(G, y, 15, 7, tinte, n ? (on ? 4 : 2) : 6, on ? 6 : orlo), z = TERRA - 8 - su;
+      if (on) for (let a = 0; a < 40; a++) if ((a + (tic >> 1)) % 3 === 0) p(G + Math.cos(a * Math.PI / 20) * 19, y + 17 + Math.sin(a * Math.PI / 20) * 19, 6); // l'alone
+      linea(G - 4, b + 1, G - 4, z - 1, 1, fune); linea(G + 4, b + 1, G + 4, z - 1, 1, fune); cesta(G, z, 11, 7, orlo);
+      if (n ? on : fuoco(0, 130)) { const f = tic & 1; box(G - 1, z - 4, 3, 3, 6); box(G, z - 6 - f, 1, 3 + f, 4); p(G, z - 7 - f, 5); } box(G - 2, z - 1, 5, 1, fune); // il bruciatore
+      for (const d of [-1, 1]) { linea(G + d * 6, z + 2, G + d * 13, TERRA - 1, 1, fune); box(G + d * 13 - (d < 0 ? 1 : 0), TERRA - 3, 2, 3, n ? 3 : 1); } // le funi e i picchetti
+      if (on) for (let x = -16; x <= 16; x++) if ((x + tic) & 1) p(G + x, TERRA + 1 + (Math.abs(x) < 10 && x & 2 ? 1 : 0), 6);
+    }
+    // la staccionata da saltare
+    conBordo(() => { for (const x of [0, 7, 14]) box(s + x, TERRA - 12, 3, 12, 4); box(s - 1, TERRA - 10, 19, 2, 4); box(s - 1, TERRA - 5, 19, 2, 4); }, n ? 1 : 0); for (const x of [0, 7, 14]) box(s + x + 2, TERRA - 11, 1, 11, 3);
+    farfalla();
+  } };
+
   const LUOGHI = {
     oggi: [
       { nome: 'Parco', sosta: .84, vista: 'fuori', fuori: true, fondo() {
@@ -420,25 +556,7 @@
         conBordo(() => { for (const y of [12, 9, 6]) box(s, TERRA - y, 17, 2, 5); }, 0); for (const x of [1, 14]) { box(s + x, TERRA - 12, 2, 7, ferro); box(s + x, TERRA - 4, 2, 4, ferro); } for (const x of [-1, 16]) box(s + x, TERRA - 8, 2, 4, ferro); // la panchina rossa
         farfalla();
       } },
-      { nome: 'Tetti', vista: 'fuori', fuori: true, trama: 'tegole', fondo() {
-        cielo([.3, 40], [.7, 36]); passaggi();
-        const case_ = (seme, alto, c, luce, quante, tetto) => { for (let x = -3, n = seme; x < L; n++) { const w = 9 + Math.floor(caso(n) * 9), y = TERRA - Math.floor(alto * (.45 + caso(n + .4) * .55)); box(x, y, w, ALTA - y, c);
-          if (tetto !== undefined && n % 3) { const t = n % 3 === 1 ? 5 : tetto, h = Math.min(5, w >> 1); for (let k = 0; k < h; k++) box(x - 1 + k * 1.4, y - 1 - k, w + 2 - k * 2.8, 1, k % 2 && t !== 5 ? c : t); box(x - 1, y, w + 2, 1, scuro ? 0 : 1); if (w > 11) { box(x + w - 5, y - 6, 2, 5, tetto); box(x + w - 6, y - 7, 4, 1, scuro ? 3 : 0); } } // i tetti a falde, coi comignoli
-          else if (caso(n + .2) > .6) { box(x + (w >> 1), y - 4, 1, 4, c); box(x + (w >> 1) - 1, y - 3, 3, 1, c); } else box(x + 1, y - 1, w - 2, 1, c);
-          if (tetto === undefined) box(x + w - 1, y, 1, ALTA - y, scuro ? 0 : momento === 'giorno' ? 1 : 2); // lo spigolo in ombra
-          for (let j = y + 3; j < TERRA - 3; j += 4) for (let i = x + 2; i < x + w - 2; i += 3) if (caso(n * 9 + i - x + j * 3) > quante) box(i, j, 1, 2, luce); x += w + 1; } };
-        const g_ = momento === 'giorno'; case_(3, 33, scuro ? 1 : g_ ? 2 : 3, scuro || momento === 'tramonto' ? 6 : 4, .5);
-        const u = Math.round(L * .5), cu = scuro ? 1 : g_ ? 2 : 3, or_ = scuro ? 3 : 1; box(u - 8, 48, 17, 20, cu); for (let j = 0; j < 8; j++) { const w = Math.round(Math.sqrt(64 - (8 - j) ** 2)); box(u - w, 40 + j, w * 2 + 1, 1, cu); } for (const i of [-5, 0, 5]) for (let j = 1; j < 8; j++) p(u + i * Math.sqrt(j / 8), 40 + j, or_); box(u - 9, 48, 19, 1, or_); box(u - 1, 36, 3, 4, cu); p(u, 34, 6); p(u, 35, or_); for (const i of [-6, -2, 2, 6]) box(u + i - 1, 51, 2, 4, scuro || momento === 'tramonto' ? 6 : or_); // il duomo
-        case_(43, 17, g_ ? 1 : 2, scuro ? 6 : 3, .5, scuro ? 1 : g_ ? 0 : 1);
-        if (!scuro) rondini(1);
-        const ferro = scuro ? 3 : 0, a = Math.round(L * .09); box(a, TERRA - 24, 1, 24, ferro); for (const [j, w] of [[22, 9], [18, 7], [14, 5]]) box(a - (w >> 1), TERRA - j, w, 1, ferro); uccellino(a - 4, TERRA - 24); // l'antenna, con l'uccellino
-        const c = Math.round(L * .86); for (const i of [0, 12]) box(c + i, TERRA - 9, 2, 9, ferro); linea(c + 1, TERRA - 8, c + 12, TERRA - 2, 1, ferro); linea(c + 12, TERRA - 8, c + 1, TERRA - 2, 1, ferro); // la cisterna: doghe, cerchi, cappello di rame e scaletta
-        conBordo(() => { box(c - 1, TERRA - 22, 16, 13, scuro ? 2 : 1); [18, 14, 10, 6, 2].forEach((w, k) => box(c + 7 - w / 2, TERRA - 23 - k, w, 1, 5)); }, ferro); for (let i = 2; i < 15; i += 3) box(c - 1 + i, TERRA - 22, 1, 13, scuro ? 1 : 2); for (const j of [20, 12]) box(c - 1, TERRA - j, 16, 1, scuro ? 3 : 0); box(c - 1, TERRA - 22, 1, 13, scuro ? 3 : 2); p(c + 7, TERRA - 28, 6); for (let j = 0; j < 20; j++) { p(c + 4, TERRA - 20 + j, scuro ? 4 : 3); if (j % 3 === 1) p(c + 5, TERRA - 20 + j, scuro ? 4 : 3); p(c + 6, TERRA - 20 + j, scuro ? 4 : 3); }
-        const s = osta(), filo = (x) => TERRA - 20 + Math.sin((x - a) / (s + 3 - a) * Math.PI) * 3; for (let x = a; x < s + 3; x++) p(x, filo(x), ferro); box(s + 3, TERRA - 21, 1, 9, ferro); // i panni stesi
-        [[.24, 5, 5], [.48, 6, 4], [.72, 4, 6]].forEach(([q, w, k], n) => { const x = Math.round(a + (s + 3 - a) * q) - 2, y = Math.round(filo(x + 2)) + 1, v = Math.round(Math.sin(tic * .09 + n) * .9); conBordo(() => { if (n === 0) { box(x - 1, y, 8, 2, k); box(x + 1, y + 2, w, 4, k); } else if (n === 1) { box(x, y, w, 4, k); box(x + v, y + 4, w, 3, k); } else { box(x, y, 2, 4, k); box(x + 3, y, 2, 4, k); box(x - 1, y + 4, 3, 2, k); box(x + 3, y + 4, 3, 2, k); } }, scuro ? 0 : 0); if (n === 1) box(x + v, y + 3, w, 1, 2); });
-        conBordo(() => { box(s + 2, TERRA - 10, 13, 10, 5); box(s + 1, TERRA - 12, 15, 2, scuro ? 3 : 2); for (const i of [3, 10]) { box(s + i, TERRA - 16, 4, 4, 5); box(s + i - 1, TERRA - 16, 6, 1, scuro ? 3 : 2); } }, 0); for (let j = 0; j < 3; j++) { box(s + 2, TERRA - 7 + j * 3, 13, 1, scuro ? 1 : 0); for (let i = 0; i < 3; i++) box(s + 5 + i * 4 - (j & 1) * 2, TERRA - 10 + j * 3, 1, 3, scuro ? 1 : 0); } sbuffi(s + 4, TERRA - 19, scuro ? 2 : 3); // il comignolo di mattoni
-        box(0, TERRA, L, 3, 1); for (let x = 0; x < L; x += 6) { box(x, TERRA + 1, 1, 2, 3); box(x + 1, TERRA, 4, 1, 2); } sfuma(TERRA + 3, scuro ? 1 : 2);
-      } },
+      MONGOLFIERE,
       { nome: 'Spiaggia', vista: 'fuori', fuori: true, trama: 'sabbia', fondo() {
         const sx = cielo([.25, 44], [.52, 42]), or = 45, riva = (x) => Math.round(59 + Math.sin(x * .08 + tic * .06) * 1.6); passaggi();
         box(0, or, L, ALTA, scuro ? 1 : 3);
@@ -578,25 +696,13 @@
           const f = scuro ? 3 : 0; box(m - 27, TERRA - 27, 1, 26, f); box(m - 30, TERRA - 1, 7, 1, f); for (let j = 0; j < 6; j++) box(m - 28 - j * .7, TERRA - 32 + j, 3 + Math.floor(j * .7) * 2, 1, j ? 6 : f); // la lampada a stelo
           tappeto(m, 36); poltrona(m); comodino(m + 26); pila(m + 20, TERRA - 12, 2);
         } } },
-      { nome: 'Caffè', vista: 'finestra', orologio: () => [L - 28, 27, 8, 'muro'], fondo(m) {
-        const [banco, bordo, chiaro] = scuro ? [2, 3, 1] : [1, 0, 3];
-        box(0, 55, L, 1, chiaro); for (let x = 4; x < L; x += 8) box(x, 56, 1, TERRA - 56, chiaro);
-        const v0 = 28, v1 = m + 28, or = 52; finestra(v0, 36, v1 - v0, or - 35, scuro ? 2 : 1, 0); const n = momento === 'notte', luci_ = n || momento === 'tramonto' ? 6 : 4; vetro(v0 + 1, 37, v1 - v0 - 2, or - 37, m + 20, 40, 2); for (let k = 0, x = v0 + 1; x < v1 - 1; k++) { const w = Math.min(v1 - 1 - x, 7 + Math.floor(caso(k + 4) * 6)), h = 5 + Math.floor(caso(k + 11) * 6), muro = k % 2 ? (n ? 1 : 3) : n ? 7 : 2; box(x, or - h, w - 1, h, muro); if (k % 2) for (let j = 0; j < 3; j++) box(x + j, or - h - 1 - j, Math.max(0, w - 1 - j * 2), 1, n ? 1 : 5); for (let i = 1; i < w - 2; i += 3) if (caso(k * 5 + i) > .35) p(x + i, or - h + 2, luci_); x += w; } // la vetrina sulla strada
-        const c_ = (tic * .35) % ((v1 - v0) * 2.2), bx = Math.round(v0 + c_ - 10); for (const [i, j, w, h, c] of [[0, -4, 2, 2, n ? 3 : 0], [7, -4, 2, 2, n ? 3 : 0], [1, -6, 7, 1, 5], [3, -10, 3, 4, n ? 8 : 7], [4, -13, 3, 3, n ? 4 : 0]]) for (let a = 0; a < w; a++) if (bx + i + a > v0 && bx + i + a < v1 - 1) box(bx + i + a, or + j + 2, 1, h, c); box(m - 1, 36, 1, or - 35, scuro ? 2 : 1); box(v0 - 1, or, v1 - v0 + 2, 2, scuro ? 2 : 1); // ogni tanto passa una bicicletta
-        for (const x of [m + 6, m + 22]) if (x < L - 40) { box(x, 18, 1, 8, bordo); [2, 4, 5, 6].forEach((w, j) => box(x - w, 26 + j, w * 2 + 1, 1, 5)); box(x - 6, 30, 13, 1, bordo); box(x - 2, 31, 5, 2, 6); if (scuro) for (let j = 0; j < 6; j++) for (let i = -5 - j; i <= 5 + j; i++) if ((i + j * 2) % 6 === 0) p(x + i, 34 + j * 2, 2); } // le lampade sopra i tavoli
-        box(-2, 43, 28, TERRA - 43, banco); box(-2, 41, 30, 2, bordo); box(-2, TERRA - 2, 28, 2, scuro ? 1 : 0); box(1, 46, 22, 14, bordo); box(2, 47, 20, 12, scuro ? 0 : 4); box(2, 52, 20, 1, bordo); // il bancone, con la vetrina dei dolci
-        for (const x of [3, 10, 17]) { figura(['.66..', '6226.', '6..66'], x, 49, { 6: 6, 2: scuro ? 2 : 2 }); } for (const [x, c] of [[3, 5], [9, scuro ? 3 : 1], [15, 5]]) { box(x, 55, 5, 4, c); box(x, 55, 5, 1, scuro ? 4 : 3); p(x + 2, 54, 5); } // cornetti sopra, torte sotto
-        [6, 8, 8].forEach((w, j) => box(10 - w, 26 + j, w * 2 + 1, 1, j ? bordo : 6)); box(2, 28, 17, 13, bordo); box(3, 29, 15, 5, 5); box(5, 30, 4, 3, 4); p(7, 31, 0); p(12, 31, 6); p(15, 31, 6); box(3, 35, 15, 6, scuro ? 1 : 3); box(6, 34, 2, 3, bordo); box(13, 34, 2, 3, bordo); for (const i of [5, 12]) box(i, 38, 4, 3, 4); if (tic & 8) p(7, 37, bordo); for (const i of [4, 8, 12]) { box(i, 23, 3, 3, scuro ? 4 : 2); } fumo(18, 37, scuro ? 3 : 2); // la macchina del caffè
-        for (const y of [35, 46, 57]) { box(L - 18, y, 20, 1, bordo); for (const x of [L - 17, L - 3]) box(x, y + 1, 1, 2, bordo); } for (let k = 0; k < 3; k++) { const c = [5, 6, 4][k]; box(L - 16 + k * 6, 41, 4, 5, c); p(L - 12 + k * 6, 42, c); p(L - 12 + k * 6, 44, c); box(L - 16 + k * 6, 50, 5, 7, scuro ? 3 : 1); box(L - 15 + k * 6, 52, 3, 4, [scuro ? 1 : 0, 6, 5][k]); box(L - 15 + k * 6, 49, 3, 1, 5); } box(L - 17, 32, 4, 3, 5); box(L - 18, 29, 6, 3, scuro ? 3 : 2); uccellino(L - 10, 35); // tazze, barattoli, una piantina e l'uccellino
-        finestra(m + 31, 38, 13, 14, bordo, 0); box(m + 33, 40, 6, 1, 6); box(m + 33, 43, 9, 1, 4); box(m + 33, 45, 7, 1, 4); box(m + 33, 47, 8, 1, 4); figura(['4..4', '4444', '.44.'], m + 38, 48, { 4: 5 }); // la lavagna
-      },
+      { ...CAFFE,
         studio: { x: (m) => m - 14, modo: 'tavolo', retro(m) { const B = lato(m - 14), c = scuro ? 2 : 1; B(-10, -25, 2, 23, c); B(-9, -27, 4, 2, c); B(-6, -26, 2, 18, c); B(-10, -6, 15, 2, 5); B(-10, -4, 2, 4, c); B(3, -4, 2, 4, c); }, // la seggiola
           fronte(m, giro, penna) {
             const x = m + 6, [piano, ombra] = scuro ? [3, 2] : [2, 1]; conBordo(() => { [12, 15, 16, 16, 16, 15, 12].forEach((w, j) => box(x - w, TERRA - 18 + j, w * 2 + 1, 1, piano)); box(x - 10, TERRA - 11, 21, 1, ombra); box(x - 1, TERRA - 10, 3, 8, ombra); box(x - 6, TERRA - 2, 13, 2, ombra); }, 0);
             libro(x - 4, TERRA - 17, giro); tazzina(x + 9, TERRA - 14); // il cappuccino
             leMani(m - 14, x - 4, TERRA - 17, penna);
-          } },
-        pausa: { x: (m) => m - 8, retro(m) { divano(m - 8); comodino(m + 38); const x = m + 33, y = TERRA - 12; box(x, y - 5, 9, 5, 0); box(x + 1, y - 4, 7, 4, 4); box(x + 1, y - 3, 7, 1, 5); box(x + 4, y - 7, 2, 2, 5); } } }, // il divanetto e la torta
+          } } },
       { nome: 'Baita', vista: 'finestra', orologio: (m) => [12, 26, 7, ''], fondo(m) {
         const v = scuro ? 1 : 3, [pietra, bordo] = scuro ? [2, 3] : [1, 0]; for (let y = 25; y < TERRA; y += 8) { box(0, y, L, 1, v); for (let k = 0; k < 4; k++) box(caso(y + k) * L, y + 3 + k % 2, 3, 1, v); } // i tronchi della parete, con i nodi
         // il camino: cappa, mensola, bocca ad arco
@@ -675,7 +781,7 @@
     grafici: [
       { nome: 'Lago', fuori: true, bordo: () => Math.round(L * .47), trama: 'onde', fondo(cima) {
         viaLattea(); cadente(); for (let x = 0; x < L; x++) { const y = Math.round(55 - 3 * Math.abs(Math.sin(x * .06 + .8)) - 2 * Math.abs(Math.sin(x * .17))); box(x, y, 1, 58 - y, 1); if (x % 4 === 0) box(x, y - 2, 1, 3, 1); } // la riva lontana
-        specchio(58, 3.2, (s, x, y) => (s === 0 || s === 1 ? (caso(x * .3 + y * 5 + (tic >> 4)) > .94 ? 2 : s) : (x + y) % 3 ? s : 1));
+        specchio(58, 2.7, (s, x, y) => (s === 0 || s === 1 ? (caso(x * .3 + y * 5 + (tic >> 4)) > .94 ? 2 : s) : caso(Math.floor((x + (tic >> 3) * (y & 1 ? 1 : -1)) / 5) + y * 7) < .2 ? 1 : y & 1 || s > 4 ? s : s - 1)); // a strisce: le onde lo spezzano in orizzontale, una riga sì e una no è più scura
         const fine = Math.round(L * .47); box(0, TERRA, fine, 3, 2); box(0, TERRA, fine, 1, 3); for (let x = 5; x < fine; x += 7) box(x, TERRA + 1, 1, 2, 1); for (const x of [6, 30, fine - 4]) box(x, TERRA + 3, 3, 5, 2); box(fine - 3, TERRA - 9, 2, 9, 3); box(fine - 4, TERRA - 13, 4, 4, 6); // il pontile, con la lanterna
         famiglia(L * .67 + Math.sin(tic * .02) * L * .09, 60, Math.cos(tic * .02) < 0);
         for (const [i, h] of [[.9, 15], [.93, 19], [.97, 13], [.995, 17]]) { box(L * i, ALTA - 6 - h, 1, h, 2); box(L * i - 1, ALTA - 7 - h, 3, 5, 3); } sfuma(TERRA + 4, 1); telescopio(cima); lucciole();
@@ -707,12 +813,7 @@
         const k = tic % 90; if (k < 24) for (let a = -4; a <= 4; a++) for (const r of [0, 7]) if (k - r > 6) p(L * .72 + Math.sin(a * .16) * (k - r) * 1.1 - (k - r) * .3, 40 + (k - r) * .9 * Math.cos(a * .16), 6); // il segnale che arriva
         box(0, TERRA, L, ALTA, 1); for (let x = 0; x < L; x++) p(x, TERRA, 2); figura(['..#..', '#.#..', '#.#.#', '###.#', '..###', '..#..', '..#..', '..#..'], 4, TERRA - 8, { '#': 2 }); sfuma(TERRA + 2, 1); telescopio(cima); lucciole();
       } },
-      { nome: 'Orbita', spazio: true, fuori: true, bordo: () => Math.round(L * .46), casco: true, trama: 'stelle', fondo(cima) {
-        viaLattea(); cadente(); const cx = L * .78, r = 110, cy = 58 + r; for (let x = 0; x < L; x++) { const y = Math.round(cy - Math.sqrt(r * r - (x - cx) ** 2)); if (y < ALTA) { p(x, y - 1, 3); p(x, y, 4); for (let j = y + 1; j < ALTA; j++) p(x, j, Math.sin((x + tic * .15) * .17 + j * .3) + Math.cos((x + tic * .15) * .09 - j * .5) > .7 ? 3 : Math.sin((x + tic * .15) * .13) + Math.sin(j * 1.3) > 1.55 ? 4 : 2); } } // la Terra sotto
-        const w = Math.round(L * .46); box(0, TERRA, w, ALTA, 2); box(0, TERRA, w, 1, 4); for (let x = 4; x < w; x += 10) { box(x, TERRA + 1, 1, 6, 1); p(x + 5, TERRA + 3, 6); } box(w, TERRA + 1, 4, 5, 3); box(w + 4, TERRA + 2, 3, 3, 5); // lo scafo
-        box(4, TERRA - 5, 2, 5, 3); for (let k = 0; k < 4; k++) { box(-2, TERRA - 34 + k * 7, 13, 6, 3); box(-1, TERRA - 33 + k * 7, 11, 4, 1); box(4, TERRA - 33 + k * 7, 1, 4, 2); } // i pannelli solari
-        sfuma(TERRA + 4, 2); telescopio(cima);
-      } },
+      ORBITA,
     ],
   };
   // il cielo di Grafici, uguale in tutti i luoghi: «Ultimamente» la luna, «Magistrale» il pianeta, «In tutto» la galassia
@@ -720,8 +821,8 @@
     box(0, 0, L, ALTA, 0); stelle(46);
     const gx = Math.round(L * .72), gy = 36, arriva = Math.max(0, 8 - (tic - (o.cambiato ?? -99))), dy = -arriva * 4;
     if (dati.insieme === 'In tutto') galassia((x, y, c) => { if (c > 0) p(x, y + dy, c); }, gx, gy, 27, 13, tic * .05, 0);
-    else if (dati.insieme === 'Ultimamente') { for (let j = -12; j <= 12; j++) for (let i = -12; i <= 12; i++) if (Math.hypot(i, j) < 12.4) p(gx + i, gy + j + dy, Math.hypot(i + 4, j + 3) > 12 ? 2 : 4); for (const [i, j, w] of [[-5, -5, 4], [3, -2, 3], [-3, 4, 5], [5, 5, 2], [1, -8, 2], [-8, 1, 2]]) { box(gx + i, gy + j + dy, w, w - 1, 3); box(gx + i, gy + j + dy, w, 1, 2); } }
-    else { for (let j = -11; j <= 11; j++) for (let i = -11; i <= 11; i++) if (Math.hypot(i, j) < 11.4) p(gx + i, gy + j + dy, Math.hypot(i + 4, j + 3) > 12 ? 2 : (j + 20 + (i >> 3)) % 6 < 2 ? 3 : 5); for (let a = 0; a < 200; a++) { const u = a / 100 * Math.PI, i = Math.cos(u) * 21, j = Math.sin(u) * 5; if (j > 0 || Math.abs(i) > 11.5) { p(gx + i, gy + j - i * .25 + dy, 4); p(gx + i * .9, gy + j * .8 - i * .23 + dy, 2); } } }
+    else if (dati.insieme === 'Ultimamente') lunaGira(gx, gy + dy);
+    else saturnoGira(gx, gy + dy);
     passaggi();
   }
   function orsa(ax = Math.round(L * .7), ay = 54) { ax = Math.round(ax); const punti = [[0, 0], [6, 2], [11, 1], [16, 3], [17, 7], [25, 6], [25, 2]]; punti.forEach(([x, y], i) => { const [a, b] = punti[i + 1] || punti[3]; for (let k = 0; k <= 8; k += 1) if (k & 1) p(ax + x + (a - x) * k / 8, ay + y + (b - y) * k / 8, 2); }); punti.forEach(([x, y]) => { p(ax + x, ay + y, 4); p(ax + x + 1, ay + y, 4); }); } // l'Orsa maggiore
@@ -766,8 +867,8 @@
   const scrive = () => { const m = [0, 2, 4, 1, 3, 5][(tic >> 1) % 6], n = Math.max(1, Math.min(3, dati.aperte)), r = (tic >> 4) % n; return { guarda: [2, 1], mani: [[1, -7], null], davanti: ({ B, linea, dita }) => { B(5, -15, 10, 11, 4); B(5, -16, 10, 2, 1); for (let k = 0; k < n; k++) { B(6, -12 + k * 3, 1, 1, 5); B(8, -12 + k * 3, k === r ? 1 + m : 6, 1, 1); } linea(9 + m, -13 + r * 3, 12 + m, -18 + r * 3, 1, 1, 0); linea(2, -10, 9 + (m >> 1), -10 + r * 2, 2, 2, corpo.man); dita(9 + (m >> 1), -9 + r * 2); } }; };
 
   // ---- quale luogo si vede: quello scelto, oppure uno estratto a ogni ingresso nella scheda («A turno»)
-  const scelti = carica('luoghi', {}), turno = {}, giri = carica('luoghi-turno', {}); // «A turno»: il primo luogo tre volte più di ognuno degli altri quattro, che girano in ordine
-  function estrai() { if (scelti[scheda] >= 0) return; if (Math.random() < 3 / 7) { turno[scheda] = 0; return; } turno[scheda] = giri[scheda] = Math.max(0, giri[scheda] || 0) % (LUOGHI[scheda].length - 1) + 1; salva('luoghi-turno', giri); }
+  const scelti = {}, turno = {}, giri = carica('luoghi-turno', {}); // «A turno»: il primo luogo tre volte più di ognuno degli altri quattro, che girano in ordine
+  function estrai() { delete scelti[scheda]; sceltaFase = 'adesso'; if (Math.random() < 3 / 7) { turno[scheda] = 0; return; } turno[scheda] = giri[scheda] = Math.max(0, giri[scheda] || 0) % (LUOGHI[scheda].length - 1) + 1; salva('luoghi-turno', giri); }
   let forzato = null; // una miniatura si disegna senza cambiare il luogo vero
   const quale = () => forzato ?? scelti[scheda] ?? turno[scheda] ?? 0;
   const luogo = () => LUOGHI[scheda][quale()] || LUOGHI[scheda][0];
@@ -867,7 +968,7 @@
   const chiudiGag = () => { if (o.gag && o.gag.fase === 'qui' && !o.volo) o.y = o.gag.y; o.gag = null; segnaEvento(); };
   const scegliGag = (c) => { const buone = Object.keys(GAG).filter((n) => GAG[n].dove.includes(c) && siPuo(n, c)); return ultima = pesca(buone.filter((n) => n !== ultima)) || buone[0]; }; // mai due volte di fila la stessa
   function avviaGag(nome, c) {
-    const g = GAG[nome]; o.richiesta = null; o.gagA = tic + attesaEvento(); o.gag = { nome, da: tic, c, y: o.y, su: 0, fase: va(g) ? 'nota' : 'qui' };
+    const g = GAG[nome]; o.richiesta = null; o.primo = false; o.gagA = tic + attesaEvento(); o.gag = { nome, da: tic, c, y: o.y, su: 0, fase: va(g) ? 'nota' : 'qui' };
     if (!va(g)) o.sx = false; else {
       const fine = Math.min(limite() - 2, L - 26) - (nome === 'astronauta' ? 18 : 0), seduto = c === 'studio' || c === 'pausa';
       o.gag.a = Math.round(seduto ? (fine - o.x >= 30 ? Math.min(fine, o.x + 36) : Math.max(16, o.x - 46)) : Math.min(fine, o.x < L * .5 ? Math.max(o.x + 26, L * (.6 + Math.random() * .14)) : L * (.2 + Math.random() * .1)));
@@ -927,7 +1028,7 @@
 
   // ---- l'arrivo: cambiata scheda o luogo, entra da sinistra. Un modo diverso ogni volta.
   const MODI = ['corsa', 'uccelli', 'pianeta', 'razzo', 'capriola']; let modo = 0;
-  function parti(st) { voli = []; st.entra(); o.gag = o.richiesta = null; o.gagA ??= tic + 157; o.volo = null; o.arrivo = { modo: MODI[modo++ % MODI.length], a: st.soglia() }; o.x = -9; o.y = TERRA; o.sx = false; }
+  function parti(st) { voli = []; st.entra(); o.gag = o.richiesta = null; o.gagA = tic + 145; o.primo = true; o.volo = null; o.arrivo = { modo: MODI[modo++ % MODI.length], a: st.soglia() }; o.x = -9; o.y = TERRA; o.sx = false; }
   function arriva(st) {
     const { modo: come, a } = o.arrivo, q = Math.min(1, Math.max(0, (o.x + 9) / (a + 9))), y = scheda === 'grafici' ? luogo_cima(Math.max(0, o.x)) : TERRA;
     if (o.x >= a) {
@@ -949,7 +1050,7 @@
     if (o.gag && o.gag.c !== c) chiudiGag();
     if (o.gag && o.richiesta && !o.volo) { if (va(GAG[o.gag.nome]) && !va(GAG[o.richiesta]) && casa(c) !== undefined) o.gag.fase = 'torna'; else { const { su, y } = o.gag, qui = o.y; chiudiGag(); if (su > 2) { o.y = qui; salta(o.x, y, 0, 6); } } } // cambio a metà: se il nuovo evento è al suo posto, prima ci torna; se è per aria, prima scende
     if (!o.gag && !o.volo && (o.richiesta || (tic >= o.gagA && !festa))) {
-      if (ultima && !o.richiesta && alPosto(c) && Math.random() < .2) { lancio(); o.gagA = tic + attesaEvento(); return st.agisci(); } // una volta su cinque passa solo qualcosa in cielo, mai la prima
+      if (ultima && !o.primo && !o.richiesta && alPosto(c) && Math.random() < .2) { lancio(); o.gagA = tic + attesaEvento(); return st.agisci(); } // una volta su cinque passa solo qualcosa in cielo, mai la prima
       const nome = o.richiesta || (alPosto(c) && scegliGag(c)); if (nome && !siPuo(nome, c)) o.richiesta = null; else if (nome && (va(GAG[nome]) || alPosto(c))) avviaGag(nome, c);
     }
     return (o.gag && evento(st, c)) || st.agisci();
@@ -1170,7 +1271,7 @@
     if (g.segue) { voli = [{ tipo: g.segue, x: o.x + (g.segue === 'papere' ? 44 : 14), y: 22, vx: 1, vy: 0, sopra: g.segue === 'papere' }]; componi(st, { ...st.fermo(), guarda: [2, -1] }); } else { const k = Math.round(g.dura * .55); if (va(g)) { o.x = Math.round(Math.min(limite() - 2, L - 26, o.x + 14)); o.y = o.gag.y = terra(o.x); } const posa = va(g) ? g.posa(k) : { ...st.fermo(), ...g.posa(k) }; o.y -= o.gag.su; componi(st, { ...posa, gag: [g, k] }); }
     stampa(tela.getContext('2d'), 0, ALTA); o.gag = null; st.entra(); voli = [];
   }
-  fasi.append(...Object.keys(FASI).map((n) => h('button', { type: 'button', 'data-f': n, onclick: () => { sceltaFase = n; salva('luoghi-fase', n); if (tela.getBoundingClientRect().bottom < 170) scrollTo({ top: 0, behavior: calmo.matches ? 'auto' : 'smooth' }); cambiaFase(); } }, FASI[n])));
+  fasi.append(...Object.keys(FASI).map((n) => h('button', { type: 'button', 'data-f': n, onclick: () => { sceltaFase = n; if (tela.getBoundingClientRect().bottom < 170) scrollTo({ top: 0, behavior: calmo.matches ? 'auto' : 'smooth' }); cambiaFase(); } }, FASI[n])));
   function cambiaFase() { leggiToni(); segnaLuogo(); if (calmo.matches) quadro(true); }
   function segnaLuogo() {
     oraT.hidden = fasi.hidden = !luogo().vista; for (const b of fasi.children) b.setAttribute('aria-pressed', String(b.dataset.f === sceltaFase)); // dove non si vede fuori l'ora non conta
@@ -1179,7 +1280,7 @@
     const foto = LUOGHI[scheda].map((_, i) => ritratto(i)), misto = document.createElement('canvas'), m = misto.getContext('2d'); misto.width = 104; misto.height = 48;
     foto.forEach((f, i) => m.drawImage(f, i * 21, 0, 21, 48, i * 21, 0, 21, 48)); // «A turno»: una striscia per luogo
     const voce = (nome, immagine, n) => h('button', { type: 'button', 'aria-pressed': String((scelti[scheda] ?? -1) === n), onclick: () => {
-      if (n < 0) { delete scelti[scheda]; estrai(); } else scelti[scheda] = n; salva('luoghi', scelti);
+      if (n < 0) estrai(); else { scelti[scheda] = n; sceltaFase = 'adesso'; } // luogo e ora scelti valgono finché non si cambia scena
       const qui = [...luoghi.children].indexOf(document.activeElement); leggiToni(); if (calmo.matches) { STANZE[scheda].entra(); quadro(true); } else parti(STANZE[scheda]); segnaLuogo(); if (qui >= 0) luoghi.children[qui].focus({ preventScroll: true });
     } }, immagine, nome);
     luoghi.replaceChildren(...LUOGHI[scheda].map((l, i) => voce(l.nome, foto[i], i)), voce('A turno', misto, -1));
