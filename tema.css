@@ -167,11 +167,12 @@ button.cestino, button.cestino-pic { background: var(--t5); color: var(--t4); --
 .blocco-timer:has(#t-vivo:not([hidden])) { grid-template-columns: minmax(0, 1fr) 108px; gap: 0 12px; } .blocco-timer:has(#t-vivo:not([hidden])) > .scelta { margin: 0; } .blocco-timer:has(#t-vivo:not([hidden])) > .scelta button:not([aria-pressed="true"]) { display: none; } .blocco-timer:has(#t-vivo:not([hidden])) > .scelta .modo { flex-direction: row; } .blocco-timer > div:not(.scelta) { grid-column: 1 / -1; }
 #t-vivo { display: flex; flex-direction: column; } #t-vivo .due { order: 1; margin-top: 16px; } #t-vivo > .scelta { order: 2; } /* Pausa e Salta subito sotto le cifre: si toccano vedendo ancora la scena */
 #t-vivo { --q1: var(--fondo); --q2: var(--testo); --f1: var(--t7); --f2: var(--t4); --qb: var(--t8); padding-top: 14px; background: linear-gradient(var(--t3) 0 0) 24% 0 / 3px 16px no-repeat, linear-gradient(var(--t3) 0 0) 76% 0 / 3px 16px no-repeat; } /* il cartello appeso, come nella scena */ #t-vivo[data-fase="pausa"] { --q1: var(--t5); --q2: var(--t4); --f1: var(--t0); --f2: var(--t4); --qb: var(--t4); }
-#t-vivo .fase, #t-vivo[data-fase="pausa"] .fase { justify-content: center; margin: 14px 0 0; padding: 8px; font-size: 26px; line-height: 1.1; font-weight: 700; gap: 12px; background: var(--f1); color: var(--f2); }
+#t-vivo .quadrante { margin-top: 14px; padding: 4px; border: 4px solid var(--t2); background: var(--t3); } /* la cornice a due arancioni */
+#t-vivo .fase, #t-vivo[data-fase="pausa"] .fase { justify-content: center; margin: 0; padding: 8px; font-size: 26px; line-height: 1.1; font-weight: 700; gap: 12px; background: var(--f1); color: var(--f2); }
 #t-vivo .digiti { background: var(--q1); color: var(--q2); } #t-vivo .barra { background: var(--q1); } #t-vivo #t-ricontrolla { background: var(--q1); color: var(--q2); font-size: 15px; }
 .badge-fase, #t-vivo[data-fase="pausa"] .badge-fase { width: 40px; height: 34px; border-radius: 0; background: none; color: inherit; }
 .badge-fase svg.i { width: 36px; height: 36px; }
-.digiti { font-size: min(100px, 25vw); margin: 0; padding: 12px 0 0; letter-spacing: 0; }
+.digiti { font-size: min(100px, 25vw); margin: 0; padding: 12px 0 0; letter-spacing: 0; } .digiti.lunghe { font-size: min(76px, 19vw); }
 .barra { gap: 3px; margin: 0; padding: 12px 10px; } #t-vivo .barra i { height: 18px; background: none !important; box-shadow: inset 0 0 0 2px var(--q2); } #t-vivo .barra i.p { background: var(--qb) !important; }
 #t-ricontrolla { margin: 0 !important; padding: 0 10px 12px; }
 #t-pausa { display: flex; align-items: center; justify-content: center; gap: 12px; } #t-pausa::before { content: ""; width: 24px; height: 24px; background: currentColor; -webkit-mask: var(--s-pausa) center / contain no-repeat; mask: var(--s-pausa) center / contain no-repeat; } #t-vivo:has(#t-salta:disabled) #t-pausa::before { -webkit-mask-image: var(--s-avvia); mask-image: var(--s-avvia); }

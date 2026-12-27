@@ -48,8 +48,9 @@ function aggiornaCifre() {
   $('t-fase').textContent = c.manuale ? 'In pausa' : c.fase === 'studio' ? 'Studio' : 'Pausa';
   $('t-salta').hidden = !ciclo; // a «Libero» non c'è niente da saltare
   $('t-salta').disabled = c.manuale;
-  $('t-salta-dove').textContent = c.fase === 'studio' ? 'alla pausa' : 'allo studio';
+  $('t-salta-dove').textContent = (c.sospesa || c.fase) === 'studio' ? 'alla pausa' : 'allo studio';
   $('t-cifre').textContent = c.restanoMs === null ? mmss(c.studioMs) : mmss(c.restanoMs);
+  $('t-cifre').classList.toggle('lunghe', $('t-cifre').textContent.length > 5); // da un'ora in su, altrimenti escono dalla cornice
   const lunghezza = ciclo ? c.faseMs : 3600000;
   const dentro = c.restanoMs === null ? c.studioMs % 3600000 : lunghezza - c.restanoMs;
   $('t-barra').childNodes.forEach((i, k) => i.classList.toggle('p', k < Math.round((dentro / lunghezza) * 26)));
@@ -119,9 +120,9 @@ function iniziaTimer() {
       salvaTimer(); disegnaTimer();
     } }, 'Avvia')),
     h('div', { id: 't-vivo', hidden: true },
-      h('div', { class: 'fase' }, h('span', { class: 'badge-fase', 'aria-hidden': 'true' }, icona(icona_('libro')), icona(icona_('tazza'))), h('span', { id: 't-fase' })),
+      h('div', { class: 'quadrante' }, h('div', { class: 'fase' }, h('span', { class: 'badge-fase', 'aria-hidden': 'true' }, icona(icona_('libro')), icona(icona_('tazza'))), h('span', { id: 't-fase' })),
       h('div', { class: 'digiti', id: 't-cifre', role: 'timer' }), barra,
-      h('p', { class: 'tenue', id: 't-ricontrolla', style: 'text-align:center;margin:0 0 8px', hidden: true }),
+      h('p', { class: 'tenue', id: 't-ricontrolla', style: 'text-align:center;margin:0', hidden: true })),
       h('div', { class: 'due' }, h('div', { class: 'stat' }, h('span', {}, 'Questa sessione'), h('b', { id: 't-sessione' })), h('div', { class: 'stat' }, h('span', {}, 'Oggi su questo corso'), h('b', { id: 't-oggi' }))),
       h('div', { class: 'riga-pausa' },
         h('button', { class: 'enorme', id: 't-pausa', type: 'button', onclick: () => {

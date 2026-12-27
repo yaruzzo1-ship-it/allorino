@@ -260,7 +260,7 @@ function timerCalcola(timer, adesso) {
   const studioMs = Math.floor(virtuale / lunghezza) * studioDelCicloMs(ciclo) + f.studioMs - somma(salti.filter((s) => s.fase === 'studio'));
   return {
     fase: inPausa || f.fase === 'pausa' ? 'pausa' : 'studio', manuale: inPausa, pos, faseMs: f.faseMs,
-    restanoMs: inPausa ? null : f.restanoMs, studioMs, pausaMs: attivo - studioMs + manuale,
+    restanoMs: f.restanoMs, sospesa: f.fase, studioMs, pausaMs: attivo - studioMs + manuale, // in pausa a mano il conto resta fermo; `sospesa` è la fase interrotta
   };
 }
 

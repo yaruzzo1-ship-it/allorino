@@ -1,6 +1,6 @@
 // Cambia il numero a ogni modifica dell'app, altrimenti il telefono tiene la versione vecchia.
 // Se cambia il disegno dell'icona cambia anche il nome dei file icon-*: con lo stesso nome Chrome tiene l'icona vecchia sulla schermata Home.
-const CACHE = 'allorino-v34';
+const CACHE = 'allorino-v40';
 const FILE = ['./', 'index.html', 'logic.js', 'api.js', 'oggi.js', 'corsi.js', 'piano.js', 'timer.js', 'grafici.js', 'app.js', 'segni.js', 'scena.js', 'tema.css', 'manifest.webmanifest',
   'icon-192-v32.png', 'icon-512-v32.png', 'punti.woff2', 'punti-grasso.woff2'];
 
