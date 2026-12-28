@@ -23,36 +23,53 @@
 
   // ---- l'omino: testa grande, occhiali quadrati, un filo di barba, giacca con le maniche di un altro tono. Alto 25 punti, tutto nei toni della scheda.
   // Le coordinate partono da mezzo i piedi: i in avanti (dove guarda), j in su con il meno.
+  // `mani` è [vicina, lontana]: un punto [i, j] se il braccio è teso, null se non si vede. La vicina può essere un numero: braccio lungo il fianco, spostato di tanto; o [i, j, 1]: passa davanti al petto. Mai un braccio corto con la mano davanti alla vita: si legge male.
   const TESTA = ['...hhhhhh....', '.hhhhhhhhhh..', 'hhhhhhhhhhhh.', 'hhhhhhhhhhhhh', 'hhhhhsssshhh.', 'hhssssssssss.', 'hssoooosoooo.', 'hooollooollo.', '.ssollosollo.', '.ssoooosoooo.', '.bsssssssss..', '.bbsssoosss..', '..bbbsssbb...', '....bbbb.....'];
   let corpo; // le tinte dell'omino, di giorno e di notte
   const vesti = () => { abito(); };
-  const abito = () => { corpo = scuro ? { h: 1, b: 2, s: 4, o: 0, l: 4, giacca: 2, man: 3, magl: 4, jeans: 1, scarpe: 3, bordo: 3 } : { h: 0, b: 3, s: 4, o: 0, l: 4, giacca: 2, man: 1, magl: 4, jeans: 1, scarpe: 0, bordo: 0 }; };
+  const abito = () => { corpo = scuro ? { h: 1, b: 2, s: 4, o: 0, l: 4, giacca: 2, man: 1, magl: 4, jeans: 1, scarpe: 3, bordo: 3 } : { h: 0, b: 3, s: 4, o: 0, l: 4, giacca: 2, man: 1, magl: 4, jeans: 1, scarpe: 0, bordo: 0 }; };
   const conBordo = (disegna, colore) => { // prima il contorno, poi la figura
     strato.fill(255); dove = strato; disegna(); dove = buf;
     for (let b = 0; b < ALTA; b++) for (let a = 0; a < L; a++) { const q = b * L + a; if (strato[q] !== 255) buf[q] = strato[q]; else if ((a && strato[q - 1] !== 255) || (a < L - 1 && strato[q + 1] !== 255) || (b && strato[q - L] !== 255) || (b < ALTA - 1 && strato[q + L] !== 255)) buf[q] = colore; }
   };
-  function omino(x, y, { sx = false, gambe = 'fermo', guarda = [1, 0], chiusi = false, mani = [[-6, -8], [4, -8]], giu = 0, ruota = 0, dietro, davanti } = {}) {
+  // il braccio: una manica larga tre punti e la mano piccola, senza bordo dentro la figura
+  function arto(B, [x0, y0], [x1, y1], largo = 3) {
+    const dx = x1 - x0, dy = y1 - y0, n = Math.max(Math.abs(dx), Math.abs(dy), 1), [w, h] = Math.abs(dx) > Math.abs(dy) ? [1, largo] : [largo, 1];
+    for (let q = 0; q <= n; q++) B(Math.round(x0 + dx * q / n), Math.round(y0 + dy * q / n), w, h, corpo.man);
+    B(Math.round(x1 + (dx > 0 && w === 1 ? 1 : 0)), Math.round(y1 + (dy > 0 && h === 1 ? 1 : 0)), 2, 2, corpo.s);
+  }
+  // il braccio con il bordo tutto attorno: solo alla tastiera (Corsi) e sul libro alla scrivania (Timer), dove quello senza bordo si confonde
+  function braccioBordato([x0, y0], [x1, y1], n, mano) { for (const [g, c] of [[1, 0], [0, scuro ? 3 : 1]]) for (let q = 0; q <= n; q++) box(x0 + (x1 - x0) * q / n - g, y0 + (y1 - y0) * q / n - g, 3 + g * 2, 2 + g * 2, c); if (mano) { const [x, y, w] = mano; box(x - 1, y - 1, w + 2, 4, 0); box(x, y, w, 2, corpo.s); } }
+  // seduto a un tavolo, sopra il piano: braccia dritte dalla spalla alle mani. La lontana esce da dietro il corpo, la vicina passa sulla giacca, dove non ha bordo
+  function alTavolo(x, y, [i, j], lontana) {
+    const a = x - 3, b = y + 1, k = (j - b) / (i - a);
+    conBordo(() => arto(box, [x + 3, y + 1], lontana, 2), 0); conBordo(() => arto(box, [x + 4, b + k * 7], [i, j]), 0);
+    for (let q = 0; q < 8; q++) box(a + q, b + k * q, 1, 3, corpo.man);
+  }
+  function omino(x, y, { sx = false, gambe = 'fermo', guarda = [1, 0], chiusi = false, mani = [0, null], giu = 0, ruota = 0, dietro, davanti } = {}) {
     x = Math.round(x); y = Math.round(y);
     const c = corpo, su = gambe === 'seduto' || gambe === 'steso' ? -4 : 0; // seduto: busto e testa stanno più in alto, sulla sedia
     const P = (i, j, k) => { for (let r = 0; r < ruota; r++) [i, j] = [-j - 12, i - 12]; p(x + (sx ? -i : i), y + j, k); }, B = (i, j, w, h, k) => { for (let b = 0; b < h; b++) for (let a = 0; a < w; a++) P(i + a, j + b, k); };
     const linea = (i0, j0, i1, j1, w, h, k) => { const n = Math.max(Math.abs(i1 - i0), Math.abs(j1 - j0), 1); for (let q = 0; q <= n; q++) B(Math.round(i0 + (i1 - i0) * q / n), Math.round(j0 + (j1 - j0) * q / n), w, h, k); };
-    const mano = ([i, j], spalla) => { linea(spalla, -11 + giu + su, i, j - 1, 3, 2, c.man); B(i, j, 3, 2, c.s); };
-    const dita = (i, j) => { B(i - 1, j - 1, 5, 4, 0); B(i, j, 3, 2, c.s); }; // una mano sopra un oggetto chiaro
-    const attrezzi = { P, B, linea, dita, c };
+    const dita = (i, j) => { B(i - 1, j - 1, 4, 4, 0); B(i, j, 2, 2, c.s); }; // una mano sopra un oggetto chiaro
+    const attrezzi = { P, B, linea, dita, c }, spalla = -11 + giu + su;
     conBordo(() => {
       if (dietro) dietro(attrezzi);
-      if (mani[0]) mano(mani[0], -5);
+      if (mani[1]) arto(B, [1, spalla + 1], mani[1]); // la lontana sta sempre dietro il corpo
+      if (Array.isArray(mani[0]) && !mani[0][2]) arto(B, [-4, spalla + 1], mani[0]);
       if (gambe === 'steso') { B(-3, -10, 9, 3, c.jeans); B(5, -10, 9, 3, c.jeans); B(14, -13, 3, 6, c.scarpe); } else if (gambe === 'seduto') { B(-3, -9, 8, 3, c.jeans); B(3, -7, 3, 5, c.jeans); B(3, -2, 4, 2, c.scarpe); } else {
-        const f = { fermo: [[-4, 0], [1, 0]], passoA: [[-6, -1], [3, 0]], passoB: [[-3, 0], [0, -2]], passoC: [[3, 0], [-6, -1]], passoD: [[0, -2], [-3, 0]], salto: [[-6, -2], [3, -3]] }[gambe];
-        f.forEach(([i, j], k) => { linea(k ? 1 : -4, -6, i, -4 + j, 3, 2, c.jeans); B(i, j - 2, 4, 2, c.scarpe); });
+        const f = { fermo: [[-4, 0], [1, 0]], passoA: [[-5, 0], [3, 0]], passoB: [[-2, -2], [0, 0]], passoC: [[1, 0], [-3, 0]], passoD: [[-2, 0], [0, -2]], salto: [[-6, -2], [3, -3]] }[gambe], va = gambe.startsWith('passo'); // prima la gamba vicina, poi la lontana
+        for (const k of [1, 0]) { const [i, j] = f[k]; linea(va ? (k ? 0 : -2) : k ? 1 : -4, -6, i, -4 + j, 3, 2, va && k ? 0 : c.jeans); B(i, j - 2, 4, 2, c.scarpe); } // nel passo la lontana è in ombra
       }
       B(-4, -11 + giu + su, 8, 6 - giu, c.giacca); B(1, -11 + giu + su, 2, 6 - giu, c.magl); // la giacca aperta sulla maglietta
+      if (typeof mani[0] === 'number') { const i = -4 + mani[0], j = giu + su; linea(-3, -11 + j, i, -7 + j, 3, 1, c.man); B(i, -6 + j, 2, 2, c.s); }
+      if (mani[0] && mani[0][2]) arto(B, [-3, spalla], mani[0]);
       TESTA.forEach((riga, b) => [...riga].forEach((k, a) => { if (k !== '.') P(a - 6, b - 25 + giu + su, c[k]); }));
       const y0 = -18 + giu + su, shut = chiusi || tic % 53 < 2; // gli occhi dentro le lenti
       for (const i of [-2, 3]) if (shut) { B(i, y0, 2, 1, c.s); B(i, y0 + 1, 2, 1, 0); } else B(i + (guarda[0] > 0 ? 1 : 0), y0 + (guarda[1] > 0 ? 1 : 0), 1, guarda[1] ? 1 : 2, 0);
     }, c.bordo);
     if (luogo().casco) { for (let a = 0; a < 60; a++) P(Math.round(.5 + Math.cos(a * Math.PI / 30) * 10), Math.round(-18 + giu + su + Math.sin(a * Math.PI / 30) * 10), a > 34 && a < 46 ? 6 : 4); } // la boccia di vetro
-    conBordo(() => { if (davanti) davanti(attrezzi); if (mani[1]) mano(mani[1], 2); }, 0);
+    if (davanti) conBordo(() => davanti(attrezzi), 0);
   }
   function tazza({ B, dita }, i, j) { B(i, j, 9, 8, 4); B(i, j + 3, 9, 2, 5); B(i + 1, j, 7, 1, 1); B(i + 9, j + 1, 3, 1, 4); B(i + 11, j + 2, 1, 3, 4); B(i + 9, j + 5, 3, 1, 4); dita(i - 1, j + 4); } // grande, con il manico e una riga rossa
   const fumo = (x, y, c) => { for (const k of [0, 4]) for (let j = 0; j < 9; j++) if ((j + (tic >> 1) + k) % 9 < 6) p(x + k + [0, 1, 1, 0, -1, -1][(j + (tic >> 2) + k) % 6], y - j, c); };
@@ -254,14 +271,13 @@
     if (giro >= 0) { const a = Math.cos(giro * Math.PI) * 11, su = Math.sin(giro * Math.PI) * 7, n = Math.max(1, Math.round(Math.abs(a))); for (let k = 0; k <= n; k++) { const x = m + Math.sign(a) * k, y = t - 3 - su * k / n; box(x, y, 1, 7, 4); p(x, y - 1, 0); if (k === n) box(x + Math.sign(a), y - 1, 1, 8, 0); } }
     for (let k = 0; k < Math.min(4, dati.blocchi); k++) { box(m - 27, t - 3 - k * 3, 12, 4, 0); box(m - 26 + k % 2, t - 2 - k * 3, 10 - k % 2, 2, k % 2 ? 4 : k === 2 ? 5 : scuro ? 2 : 1); }
     box(m + 19, t, 7, 2, 0); box(m + 22, t - 10, 1, 10, scuro ? 4 : 0); box(m + 16, t - 13, 9, 1, scuro ? 4 : 0); box(m + 15, t - 12, 10, 3, 5); box(m + 14, t - 9, 11, 1, scuro ? 4 : 0); box(m + 16, t - 8, 7, 1, 6); // la lampada, accesa
-    const mano = (x, y) => { box(x - 1, y - 1, 5, 4, 0); box(x, y, 3, 2, corpo.s); }, via = !STANZE.timer.seduto(); if (via) return;
-    for (const [a, b] of [[m - 8, m - 13], [m + 6, m + 11]]) if (penna === undefined || a < m) for (const [g, c] of [[1, 0], [0, corpo.man]]) for (let q = 0; q <= 8; q++) box(a + (b - a) * q / 8 - g, t - 7 + q / 8 * 6 - g, 3 + g * 2, 2 + g * 2, c);
-    mano(m - 13, t);
-    if (penna === undefined) mano(m + 11, t); else { const px = m + 3 + penna % 6, py = t - 2 + (penna >> 3) % 3 * 2; for (const [g, c] of [[1, 0], [0, corpo.man]]) for (let q = 0; q <= 8; q++) box(m + 6 + (px + 2 - m - 6) * q / 8 - g, t - 7 + (py - t + 7) * q / 8 - g, 3 + g * 2, 2 + g * 2, c); mano(px + 1, py); for (let k = 0; k < 6; k++) p(px + k, py + 1 - k, k ? 5 : 0); }
+    if (!STANZE.timer.seduto()) return;
+    const px = m + 3 + penna % 6, py = t - 2 + (penna >> 3) % 3 * 2;
+    braccioBordato([m - 8, t - 7], [m - 13, t - 1], 8, [m - 13, t, 3]);
+    if (penna === undefined) braccioBordato([m + 6, t - 7], [m + 11, t - 1], 8, [m + 11, t, 3]); else braccioBordato([m + 6, t - 7], [px + 2, py], 8, [px + 1, py, 3]);
+    if (penna !== undefined) for (let k = 0; k < 6; k++) p(px + k, py + 1 - k, k ? 5 : 0);
   }
   const lato = (x, v = 1) => (i, j, w, h, c) => box(v > 0 ? x + i : x - i - w + 1, TERRA + j, w, h, c); // da mezzo i piedi, come l'omino: i in avanti, j in su con il meno
-  const braccio = (x0, y0, x, y) => { for (const [g, c] of [[1, 0], [0, corpo.man]]) for (let q = 0; q <= 16; q++) box(x0 + (x - x0) * q / 16 - g, y0 + (y - y0) * q / 16 - g, 3 + g * 2, 2 + g * 2, c); };
-  const manina = (x, y) => { box(x - 1, y - 1, 5, 4, 0); box(x, y, 3, 2, corpo.s); };
   const linea = (x0, y0, x1, y1, w, c) => { const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1); for (let q = 0; q <= n; q++) box(x0 + (x1 - x0) * q / n, y0 + (y1 - y0) * q / n, w, w, c); };
   function libro(cx, y, giro) { // aperto sul tavolo di fianco; `giro` da 0 a 1 è la pagina che si volta
     box(cx - 10, y - 2, 21, 8, 0); box(cx - 9, y - 1, 19, 6, 5); box(cx - 8, y - 2, 8, 6, 4); box(cx + 1, y - 2, 8, 6, 4); box(cx, y - 1, 1, 6, 0);
@@ -269,8 +285,8 @@
     if (giro >= 0) { const a = Math.cos(giro * Math.PI) * 8, su = Math.sin(giro * Math.PI) * 6, n = Math.max(1, Math.round(Math.abs(a))); for (let k = 0; k <= n; k++) { const x = cx + Math.sign(a) * k, j = y - 2 - su * k / n; box(x, j, 1, 6, 4); p(x, j - 1, 0); if (k === n) box(x + Math.sign(a), j - 1, 1, 7, 0); } }
   }
   function leMani(x, cx, y, penna) { // sul libro, solo quando è seduto lì
-    if (!STANZE.timer.seduto()) return; const px = penna === undefined ? cx - 9 : cx + 1 + penna % 5, py = penna === undefined ? y + 2 : y - 1 + (penna >> 3) % 3 * 2;
-    braccio(x + 3, TERRA - 15, cx - 6, y - 2); manina(cx - 5, y - 2); braccio(x + 1, TERRA - 13, px, py); manina(px, py); if (penna !== undefined) for (let k = 0; k < 6; k++) p(px + 2 + k, py + 1 - k, k ? 6 : 0);
+    if (!STANZE.timer.seduto()) return; const px = penna === undefined ? cx - 9 : cx - 7 + penna % 5, py = penna === undefined ? y + 3 : y - 1 + (penna >> 3) % 3 * 2;
+    alTavolo(x, TERRA - 18, [px, py], [cx - 5, y - 1]); if (penna !== undefined) for (let k = 0; k < 6; k++) p(px + 2 + k, py + 1 - k, k ? 6 : 0);
   }
   function tazzina(x, y) { box(x - 1, y - 7, 7, 7, 0); box(x + 6, y - 6, 2, 4, 0); box(x, y - 6, 5, 5, 4); box(x, y - 4, 5, 1, 5); p(x + 6, y - 5, 4); p(x + 6, y - 3, 4); fumo(x + 1, y - 8, scuro ? 4 : 1); }
   const pila = (x, y, n) => { for (let k = 0; k < n; k++) { box(x, y - 4 - k * 3, 12, 4, 0); box(x + 1 + k % 2, y - 3 - k * 3, 10 - k % 2, 2, [5, 4, 6, scuro ? 2 : 3][k % 4]); } };
@@ -786,7 +802,7 @@
           tappeto(m, 36); poltrona(m); comodino(m + 26); pila(m + 20, TERRA - 12, 2);
         } } },
       { ...CAFFE,
-        studio: { x: (m) => m - 14, modo: 'tavolo', retro(m) { const B = lato(m - 14), c = scuro ? 2 : 1; B(-10, -25, 2, 23, c); B(-9, -27, 4, 2, c); B(-6, -26, 2, 18, c); B(-10, -6, 15, 2, 5); B(-10, -4, 2, 4, c); B(3, -4, 2, 4, c); }, // la seggiola
+        studio: { x: (m) => m - 14, y: TERRA - 3, modo: 'tavolo', retro(m) { const B = lato(m - 14), c = scuro ? 2 : 1; B(-10, -25, 2, 23, c); B(-9, -27, 4, 2, c); B(-6, -26, 2, 18, c); B(-10, -9, 15, 2, 5); B(-10, -7, 2, 7, c); B(3, -7, 2, 7, c); }, // la seggiola
           fronte(m, giro, penna) {
             const x = m + 6, [piano, ombra] = scuro ? [3, 2] : [2, 1]; conBordo(() => { [12, 15, 16, 16, 16, 15, 12].forEach((w, j) => box(x - w, TERRA - 18 + j, w * 2 + 1, 1, piano)); box(x - 10, TERRA - 11, 21, 1, ombra); box(x - 1, TERRA - 10, 3, 8, ombra); box(x - 6, TERRA - 2, 13, 2, ombra); }, 0);
             libro(x - 4, TERRA - 17, giro); tazzina(x + 9, TERRA - 14); // il cappuccino
@@ -833,7 +849,7 @@
         for (const [a, b] of [[0, 20], [L - 23, L]]) { box(a, 32, b - a, 1, ottone); box(a, 33, b - a, 1, bordo); for (let x = a + 1; x < b; x += 2) p(x, 31, scuro ? 2 : 3); box(a ? a : b - 1, 29, 1, 5, bordo); } // la cappelliera d'ottone, con la rete
         const t = -balza; conBordo(() => { box(1, 24 + t, 13, 8, scuro ? 3 : 2); }, scuro ? 0 : 0); box(5, 22 + t, 5, 1, bordo); box(5, 22 + t, 1, 2, bordo); box(9, 22 + t, 1, 2, bordo); box(3, 24 + t, 1, 8, 6); box(11, 24 + t, 1, 8, 6); box(6, 27 + t, 3, 3, 5); conBordo(() => { box(L - 22, 26 + t, 9, 6, 2); box(L - 21, 24 + t, 7, 2, 7); }, 0); box(L - 22, 27 + t, 9, 1, 6); uccellino(L - 11, 32); // valigia con l'adesivo e cappelliera tonda
       },
-        studio: { x: (m) => m - 26, modo: 'tavolo', retro(m) { sedile(m - 26, 1); sedile(m + 26, -1); }, fronte(m, giro, penna) { tavolinoTreno(m); libro(m - 6, TERRA - 17, giro); tazzina(m + 9, TERRA - 14); leMani(m - 26, m - 6, TERRA - 17, penna); braccioli(m); } },
+        studio: { x: (m) => m - 26, y: TERRA - 3, modo: 'tavolo', retro(m) { sedile(m - 26, 1); sedile(m + 26, -1); }, fronte(m, giro, penna) { tavolinoTreno(m); libro(m - 6, TERRA - 17, giro); tazzina(m + 9, TERRA - 14); leMani(m - 26, m - 6, TERRA - 17, penna); braccioli(m); } },
         pausa: { x: (m) => m + 26, sx: true, retro(m) { sedile(m - 26, 1); sedile(m + 26, -1); tavolinoTreno(m); pila(m - 14, TERRA - 14, 1); box(m, TERRA - 16, 9, 1, 0); box(m, TERRA - 17, 9, 1, 4); conBordo(() => figura(['..rr...', '.r66r..', 'r6rr6r.', 'rr..rr.'], m + 1, TERRA - 21, { r: scuro ? 6 : 6, 6: 5 }), scuro ? 0 : 1); }, fronte(m) { braccioli(m); } } }, // sul sedile di fronte, con il cornetto
       { nome: 'Riva', vista: 'fuori', cielo: { alba: [4, 3, 6], giorno: [4, 3], tramonto: [2, 5, 6], notte: [0] }, orologio: (m) => [m + 24, 32, 8, 'ramo'], fuori: true, aperto: true, bordo: () => Math.round(L / 2) + 12, giro: (m) => [24, m + 2], fondo(m) {
         const fine = m + 12, or = 48, ax = Math.round(L * .84), foglia = scuro ? 3 : 2, tronco = scuro ? 2 : 1; // il lago al tramonto; di notte c'è la luna
@@ -964,11 +980,11 @@
     return true;
   }
   const SALTO = { gambe: 'salto', mani: [[-9, -15], [7, -16]] };
-  const sottoBraccio = { dietro: ({ B }) => { B(-8, -11, 6, 7, 5); B(-8, -11, 1, 7, 4); }, mani: [[-6, -7], [4, -8]] };
+  const sottoBraccio = { dietro: ({ B }) => { B(-8, -11, 6, 7, 5); B(-8, -11, 1, 7, 4); }, mani: [-1, null] };
   // il libro in mano, con la copertina rossa verso di noi: la pagina si alza e si volta
-  const inMano = (giro) => ({ gambe: 'seduto', mani: [[3, -9], null], davanti: ({ B, linea, dita }) => { if (giro >= 0) { const h = 2 + Math.round(Math.sin(giro * Math.PI) * 5); B(Math.round(16 - giro * 10), -15 - h, 2, h + 1, 4); } B(5, -15, 14, 1, 4); B(5, -14, 14, 8, 5); B(11, -14, 2, 8, scuro ? 3 : 1); B(15, -12, 1, 5, 6); B(14, -11, 3, 3, 6); linea(1, -13, 5, -10, 2, 2, corpo.man); dita(5, -10); } });
-  // il taccuino: la mano avanti lo regge, la matita corre
-  const scrive = () => { const m = [0, 2, 4, 1, 3, 5][(tic >> 1) % 6], n = Math.max(1, Math.min(3, dati.aperte)), r = (tic >> 4) % n; return { guarda: [2, 1], mani: [[1, -7], null], davanti: ({ B, linea, dita }) => { B(5, -15, 10, 11, 4); B(5, -16, 10, 2, 1); for (let k = 0; k < n; k++) { B(6, -12 + k * 3, 1, 1, 5); B(8, -12 + k * 3, k === r ? 1 + m : 6, 1, 1); } linea(9 + m, -13 + r * 3, 12 + m, -18 + r * 3, 1, 1, 0); linea(2, -10, 9 + (m >> 1), -10 + r * 2, 2, 2, corpo.man); dita(9 + (m >> 1), -9 + r * 2); } }; };
+  const inMano = (giro) => ({ gambe: 'seduto', mani: [[4, -10, 1], null], davanti: ({ B, dita }) => { if (giro >= 0) { const h = 2 + Math.round(Math.sin(giro * Math.PI) * 5); B(Math.round(16 - giro * 10), -15 - h, 2, h + 1, 4); } B(5, -15, 14, 1, 4); B(5, -14, 14, 8, 5); B(11, -14, 2, 8, scuro ? 3 : 1); B(15, -12, 1, 5, 6); B(14, -11, 3, 3, 6); dita(4, -10); } });
+  // il taccuino: un braccio lo regge contro il petto, sul foglio si vede solo la mano con la matita
+  const scrive = () => { const m = [0, 2, 4, 1, 3, 5][(tic >> 1) % 6], n = Math.max(1, Math.min(3, dati.aperte)), r = (tic >> 4) % n; return { guarda: [2, 1], mani: [[4, -9, 1], null], davanti: ({ B, linea }) => { B(5, -15, 10, 11, 4); B(5, -16, 10, 2, 1); for (let k = 0; k < n; k++) { B(6, -12 + k * 3, 1, 1, 5); B(8, -12 + k * 3, k === r ? 1 + m : 6, 1, 1); } const x = 8 + (m >> 1), y = -12 + r * 3; linea(x, y, x + 3, y - 3, 1, 1, 0); B(x + 1, y - 1, 4, 4, 0); B(x + 2, y, 2, 2, corpo.s); B(4, -9, 2, 2, corpo.s); } }; };
 
   // ---- quale luogo si vede: quello scelto, oppure uno estratto a ogni ingresso nella scheda («A turno»)
   const scelti = {}, turno = {}, giri = carica('luoghi-turno', {}); // «A turno»: il primo luogo tre volte più di ognuno degli altri quattro, che girano in ordine
@@ -981,13 +997,13 @@
   // ---- gli eventi: ogni tanto, scelti dal menu o toccando la scena. `dove` dice in quali momenti capitano da soli, `posa` muove l'omino, `dietro` e `davanti` disegnano attorno a lui.
   // k è lo scatto dell'evento; x, y il punto più alto della testa. Quelli con `attesa` succedono da un'altra parte della scena: lui se ne accorge, ci va e poi torna; `attesa` disegna quello che c'è lì finché non arriva (t scatti dall'inizio, a il punto, b il terreno).
   const contesto = () => (scheda === 'timer' ? STANZE.timer.stato() : scheda);
-  const inPiedi = { davanti: null, gambe: 'fermo', mani: [[-6, -8], [4, -8]], guarda: [1, 0] }, suLeMani = { gambe: 'salto', mani: [[-9, -20], [7, -21]] };
+  const inPiedi = { davanti: null, gambe: 'fermo', mani: [0, null], guarda: [1, 0] }, suLeMani = { gambe: 'salto', mani: [[-9, -20], [7, -21]] };
   const allarme = (x, y) => { box(x + 8, y - 8, 2, 5, 5); box(x + 8, y - 2, 2, 2, 5); };
   const pianetino = (x, y, c, r = 2, cerchio = 0) => { disco(x, y, r, c); if (cerchio) for (let i = -r - 2; i <= r + 2; i++) p(x + i, y - Math.round(i / 3), cerchio); };
   const GAG = {
     uccello: { nome: 'Uccellino', dove: ['oggi', 'corsi', 'pronto', 'studio', 'pausa', 'grafici'], dura: 94, entra: 26, // un uccellino gli si posa in testa e canta
       attesa(t, a, b) { const u = Math.max(0, 26 - t); if (u) vola(a + 6 + u * 3, b - 8 - u * 1.6, true, luogo().casco); else { conBordo(() => figura(UCCELLO, a + 6, b - 8 - (t % 14 < 4 ? 2 : 0), piuma()), 0); if (luogo().casco) anello(a + 10, b - 5, 6, 4); if (t % 28 < 16) nota(a + 3 - (t % 28 >> 2), b - 13 - (t % 28 >> 2), scuro ? 4 : 0); } },
-      posa: (k) => ({ ...inPiedi, guarda: k < 10 ? [2, 1] : [k >> 3 & 1 ? 2 : 0, -1], mani: k < 20 ? [[-6, -8], [8, -14]] : inPiedi.mani }),
+      posa: (k) => ({ ...inPiedi, guarda: k < 10 ? [2, 1] : [k >> 3 & 1 ? 2 : 0, -1], mani: k < 20 ? [0, [8, -14]] : inPiedi.mani }),
       davanti(k, x, y) {
         if (k < 24) { const f = k / 24; return vola(x + 6 - f * 11 + Math.sin(f * Math.PI) * 6, y + 17 - f * 24, true, luogo().casco); }
         if (k > 70) return vola(x - 5 - (k - 70) * 3, y - 7 - (k - 70) * .4, true, luogo().casco);
@@ -1014,10 +1030,10 @@
       attesa(t, a, b) { const u = Math.max(0, 34 - t); astro(a + 27 + Math.sin(t * .25) * Math.min(4, u * .3), b - u * 1.9, [-9, t & 4 ? -17 : -14], u > 0); },
       posa(k) {
         const q = (k - 30) / 20, su = q > 0 && q < 1 ? Math.round(Math.sin(q * Math.PI) * 15) : k > 62 && k < 86 ? Math.round(Math.abs(Math.sin((k - 62) / 8 * Math.PI)) * 4) : 0; o.gag.su = su;
-        if (k < 18) return { ...inPiedi, guarda: [2, 0], mani: [[-6, -8], [8, k & 4 ? -22 : -18]] };
-        if (k < 30) return { ...inPiedi, guarda: [2, -1], giu: Math.min(2, (k - 18) >> 2), mani: [[-10, -6], [-4, -5]] }; // si carica
+        if (k < 18) return { ...inPiedi, guarda: [2, 0], mani: [0, [8, k & 4 ? -22 : -18]] };
+        if (k < 30) return { ...inPiedi, guarda: [2, -1], giu: Math.min(2, (k - 18) >> 2), mani: [-1, null] }; // si carica
         if (k < 50) return { gambe: 'salto', guarda: [2, -1], mani: [[-9, -14], [9, k < 36 ? -14 - (k - 30) : -22]], ruota: k > 42 ? 3 - ((k - 43) >> 1) & 3 : 0 };
-        return { ...inPiedi, ...(k < 62 ? { guarda: [2, 0], mani: [[-10, -6], [8, -7]], giu: k < 54 ? 1 : 0 } : k < 88 ? { mani: [[-9, -21], [7, -22]], gambe: su ? 'salto' : 'fermo' } : { guarda: [2, -1], mani: [[-6, -8], [8, k & 4 ? -22 : -18]] }) };
+        return { ...inPiedi, ...(k < 62 ? { guarda: [2, 0], mani: [[-10, -12], [8, -13]], giu: k < 54 ? 1 : 0 } : k < 88 ? { mani: [[-9, -21], [7, -22]], gambe: su ? 'salto' : 'fermo' } : { guarda: [2, -1], mani: [0, [8, k & 4 ? -22 : -18]] }) };
       },
       davanti(k, x) {
         const b = o.gag.y, q = Math.min(1, Math.max(0, (k - 30) / 20)), arco = Math.sin(q * Math.PI), via = k > 90 ? (k - 90) ** 1.5 * .35 : 0, su = via || arco * 20 || (k > 62 && k < 86 ? Math.abs(Math.cos((k - 62) / 8 * Math.PI)) * 4 * Math.min(1, (k - 62) / 6, (86 - k) / 6) : 0);
@@ -1027,7 +1043,7 @@
     foglio: { nome: 'Aeroplanino', dove: ['oggi', 'pronto'], dura: 92, entra: 30, prende: true, // l'aeroplanino di carta fa il giro e gli torna in testa
       attesa(t, a, b) { const u = Math.max(0, 30 - t); figura(volta(FOGLIO), a + 6 + u * 3, b - 6 - u * .9 - Math.sin(u * .4) * 2, { m: scuro ? 4 : 2, n: scuro ? 3 : 1 }); },
       fine: (x) => voli.push({ tipo: 'foglio', x: x - 14, y: o.y - 4, vx: -1.8, vy: -.5, sopra: true }),
-      posa: (k) => (k < 8 ? { ...inPiedi, mani: [[-6, -8], [-6 + k, -21]] } : k < 14 ? { ...inPiedi, mani: [[-6, -8], [11, -15]] } : k < 62 ? { ...inPiedi, guarda: [2, -1] } : k < 76 ? { ...inPiedi, chiusi: true, giu: k < 66 ? 1 : 0, mani: [[-8, -21], [4, -8]] } : { ...inPiedi, guarda: [0, 0], mani: [[-9, -14], [7, -14]] }),
+      posa: (k) => (k < 8 ? { ...inPiedi, mani: [0, [8, -20]] } : k < 14 ? { ...inPiedi, mani: [0, [11, -15]] } : k < 62 ? { ...inPiedi, guarda: [2, -1] } : k < 76 ? { ...inPiedi, chiusi: true, giu: k < 66 ? 1 : 0, mani: [[-8, -21], null] } : { ...inPiedi, guarda: [0, 0], mani: [[-9, -14], [7, -14]] }),
       davanti(k, x, y) {
         const t = { m: scuro ? 4 : 2, n: scuro ? 3 : 1 }; if (k < 8) return figura(FOGLIO, x - 4 + k, y - 1, t);
         const giro = L + 24; if (k < 62) { const q = (k - 8) / 54, u = x + 8 + q * giro, i = u > L + 6 ? u - giro - 14 : u; return figura(FOGLIO, i, y - 2 - Math.sin(q * Math.PI * 2) * 9, t); }
@@ -1042,7 +1058,7 @@
       },
       davanti(k, x, y, m) { if (k > 72 && k < 98) { const s = Math.min(9, (k - 72) * 1.5, (98 - k) * 1.5), [u, v] = video(m), a = u + 8, b = v + (luogo().laptop ? 2 : 0) - s; figura(ALIENO.slice(0, Math.ceil(s)), a + (k >> 2 & 1), b, { a: scuro ? 3 : 2, w: 4, o: 0 }); if (k > 80 && k < 92) box(a + 10 + (k >> 1 & 1), b + 1, 1, 4, scuro ? 3 : 2); allarme(x, y); } } },
     girotondo: { nome: 'Girotondo', dove: ['corsi'], dura: 66, // un giro sulla sedia, poi gli gira la testa
-      posa: (k) => (k < 38 ? { gambe: 'seduto', digita: false, gira: k >> 1 & 1, mani: [[-10, -19], [8, -20]] } : { gambe: 'seduto', digita: false, chiusi: true, giu: k >> 2 & 1, mani: [[-6, -12], [4, -12]] }),
+      posa: (k) => (k < 38 ? { gambe: 'seduto', digita: false, gira: k >> 1 & 1, mani: [[-10, -19], [8, -20]] } : { gambe: 'seduto', digita: false, chiusi: true, giu: k >> 2 & 1, mani: [0, null] }),
       davanti(k, x, y) { if (k >= 38) for (let s = 0; s < 4; s++) { const a = k * .3 + s * 1.57; if (s & 1) pianetino(x + Math.cos(a) * 10, y + Math.sin(a) * 3, 6, 1); else box(x + Math.cos(a) * 10, y + Math.sin(a) * 3, 2, 2, 5); } else for (const i of [-11, 10]) for (let j = 0; j < 3; j++) box(x + i, y + 4 + j * 5, 2, 1, scuro ? 3 : 2); } },
     pisolino: { nome: 'Pisolino', dove: ['corsi', 'studio'], dura: 104, // si addormenta, poi si sveglia di colpo
       posa: (k) => (k < 78 ? { chiusi: true, giu: 1 + (k > 10 ? 1 : 0), ...(scheda === 'timer' ? { alTavolo: [-1, undefined] } : { mani: [[22, -13], [13, -13]], dorme: true }) } : { guarda: [k >> 2 & 1 ? 2 : 0, 0], giu: 0 }),
@@ -1060,10 +1076,10 @@
     stella: { nome: 'Stella', dove: ['grafici', 'oggi'], dura: 96, entra: 18, prende: true, // raccoglie una stella caduta e la rimanda su
       astro(a, b) { box(a - 1, b - 3, 3, 7, 6); box(a - 3, b - 1, 7, 3, 6); p(a, b, 5); const r = 6 + (tic >> 1 & 1); for (let s = 0; s < 8; s++) if (s + (tic >> 1) & 1) p(a + Math.cos(s * .785) * r, b + Math.sin(s * .785) * r, scuro ? 4 : 5); },
       attesa(t, a, b) { const u = Math.max(0, 16 - t); if (u) for (let k = 1; k < 9; k++) p(a + 10 + u * 3 + k * 2, b - 4 - u * 3 - k * 2, k & 1 ? 6 : 5); this.astro(a + 10 + u * 3, b - 4 - u * 3); },
-      posa: (k) => (k < 24 ? { ...inPiedi, guarda: [2, k < 12 ? 1 : 0], mani: [[-6, -8], [9, -5 - Math.round(k * .4)]] } : k < 70 ? { ...inPiedi, guarda: [2, k >> 3 & 1 ? 1 : 0], mani: [[3, -13], [9, -14]] } : { ...inPiedi, guarda: [2, -1], mani: [[-6, -8], [9, -23]] }),
+      posa: (k) => (k < 24 ? { ...inPiedi, guarda: [2, k < 12 ? 1 : 0], mani: [0, [9, -5 - Math.round(k * .4)]] } : k < 70 ? { ...inPiedi, guarda: [2, k >> 3 & 1 ? 1 : 0], mani: [[5, -11, 1], [9, -14]] } : { ...inPiedi, guarda: [2, -1], mani: [0, [9, -23]] }),
       davanti(k, x, y) { this.astro(...(k < 24 ? [x + 10 + k / 24, y + 21 - k * .62] : k < 70 ? [x + 11, y + 6 + (k >> 2 & 1)] : [x + 11 + (k - 70), y + 2 - (k - 70) * 2.4])); } },
     occhio: { nome: 'Alieno', dove: ['grafici'], dura: 96, // guarda nel telescopio e dall'altra parte c'è qualcuno
-      posa: (k) => (k < 30 ? { ...inPiedi, guarda: [2, 0], mani: [[-6, -8], [10, -12]] } : k < 48 ? { ...inPiedi, ...suLeMani } : { ...inPiedi, guarda: [2, 0], mani: [[-6, -8], [9, k & 4 ? -22 : -19]] }),
+      posa: (k) => (k < 30 ? { ...inPiedi, guarda: [2, 0], mani: [0, [10, -12]] } : k < 48 ? { ...inPiedi, ...suLeMani } : { ...inPiedi, guarda: [2, 0], mani: [0, [9, k & 4 ? -22 : -19]] }),
       davanti(k, x, y) { const grande = luogo().nome === 'Cupola', a = Math.round(L * .2) + (grande ? 33 : 20), b = luogo_cima(Math.round(L * .2) + 17) - (grande ? 31 : 24); if (k > 14 && k < 88) { const s = Math.min(8, k - 14, 88 - k); figura(ALIENO.slice(0, s), a + (k > 48 ? k >> 2 & 1 : 0), b - s, { a: 3, w: 4, o: k % 24 < 3 ? 4 : 0 }); if (k > 48) box(a + 10, b - s + (k >> 1 & 1), 1, 4, 3); } if (k > 29 && k < 46) allarme(x, y); } },
     capriola: { nome: 'Capriola', dove: ['oggi', 'grafici'], casco: true, dura: 60, // senza peso, si rigira a mezz'aria
       posa: (k) => { o.gag.su = Math.round(Math.sin(k / 60 * Math.PI) * 13); return { ...inPiedi, gambe: 'salto', mani: [[-10, -14], [8, -15]], ruota: k > 10 && k < 50 ? (k - 10) / 5 & 3 : 0 }; } },
@@ -1097,10 +1113,10 @@
     if (scheda !== 'oggi' || davanti <= mezzo + 4 || davanti >= mezzo + 10 || (meta - panca) * verso <= 0) return false;
     salta(panca + verso * (mezzo + 9), TERRA, 13 * h, 15 * h * (mezzo + 9) / 17); return true;
   }
+  const andatura = () => { const k = Math.floor((o.sx ? -o.x : o.x) / 3) & 3; return { su: (k & 1) * 2, posa: { gambe: 'passo' + 'ABCD'[k], mani: [[1, 0, -2, 0][k], null] } }; }; // quattro pose e un balzo, una ogni tre punti di strada
   function passo(meta) { // un passo verso la meta: parte e si ferma piano
     const d = meta - o.x, verso = Math.sign(d); o.sx = verso < 0; if (salto(verso, meta)) return SALTO;
-    o.x += verso * Math.min(Math.abs(d), Math.max(1, Math.min(2, Math.abs(d) / 5))); o.y = terra(o.x) - (tic >> 1 & 1);
-    const k = tic >> 1 & 3, b = [4, 0, -4, 0][k]; return { gambe: 'passo' + 'ABCD'[k], guarda: [2, 0], mani: [[-6 - b, -8], [4 + b, -8]] };
+    o.x += verso * Math.min(Math.abs(d), Math.max(1, Math.min(2, Math.abs(d) / 5))); const { su, posa } = andatura(); o.y = terra(o.x) - su; return { ...posa, guarda: [2, 0] };
   }
   function evento(st, c) { // si accorge, va, succede, torna
     const e = o.gag, g = GAG[e.nome], t = tic - e.da, h = casa(c), seduto = c === 'corsi' || c === 'studio' || c === 'pausa';
@@ -1119,7 +1135,7 @@
       if (!voli.includes(e.cosa)) { e.fase = 'torna'; return passo(o.x); }
       if (g.segue === 'papere') { // le lascia passare, poi in fila anche lui, con le ali
         const meta = Math.min(limite(), e.cosa.x - 44); if (meta - o.x > 1) { const posa = passo(meta), a = tic >> 1 & 1; return posa === SALTO ? posa : { ...posa, guarda: [2, 1], giu: a, mani: [[-10, a ? -11 : -9], [8, a ? -9 : -11]] }; }
-        o.y = terra(o.x); const passate = e.cosa.x > o.x; o.sx = !passate; return { ...inPiedi, guarda: [2, 1], mani: passate && o.x > limite() - 3 ? [[-6, -8], [8, tic & 4 ? -22 : -18]] : inPiedi.mani };
+        o.y = terra(o.x); const passate = e.cosa.x > o.x; o.sx = !passate; return { ...inPiedi, guarda: [2, 1], mani: passate && o.x > limite() - 3 ? [0, [8, tic & 4 ? -22 : -18]] : inPiedi.mani };
       }
       const fine = limite(), meta = Math.max(12, Math.min(fine, dove));
       const posa = Math.abs(meta - o.x) > 3 ? passo(meta) : (o.y = terra(o.x), o.sx = e.cosa.vx < 0, { ...inPiedi }); return posa === SALTO ? posa : { ...posa, guarda: [2, -1], mani: [posa.mani[0], [8, tic & 4 ? -23 : -19]] };
@@ -1129,7 +1145,7 @@
       o.x = e.a; o.sx = false; o.y = terra(o.x); if (t < g.entra) return { ...inPiedi, guarda: [2, 0], attesa };
       e.fase = g.prende ? 'prende' : 'li'; e.da2 = tic - (g.prende ? 0 : g.salta || 0);
     }
-    if (e.fase === 'prende') { if (tic - e.da2 < 7) return { ...inPiedi, guarda: [2, 1], giu: 2, mani: [[-6, -7], [9, -4]], attesa }; e.fase = 'li'; e.da2 = tic; }
+    if (e.fase === 'prende') { if (tic - e.da2 < 7) return { ...inPiedi, guarda: [2, 1], giu: 2, mani: [0, [9, -4]], attesa }; e.fase = 'li'; e.da2 = tic; }
     if (e.fase === 'li') {
       const k = tic - e.da2; if (k < g.dura) { e.y = terra(o.x); const posa = g.posa(k); o.y = e.y - e.su; return { ...posa, gag: [g, k] }; }
       if (g.fine) g.fine(o.x); e.fase = 'torna'; o.y = terra(o.x);
@@ -1151,12 +1167,12 @@
       if (come === 'uccelli') for (const i of [-12, 4]) voli.push({ tipo: 'uccello', x: o.x + i, y: o.y - 34, vx: 2.2, vy: -.6, sopra: true });
       o.arrivo = null; if (come !== 'pianeta') o.y = y; st.arrivato(); if (come === 'pianeta' && (scheda === 'oggi' || scheda === 'grafici')) salta(o.x, terra(o.x), 3, 7); return inVolo() ? SALTO : st.agisci();
     }
-    o.x = Math.min(a, o.x + 3); const k = tic & 3, b = [5, 0, -5, 0][k];
+    o.x = Math.min(a, o.x + 3); const k = tic & 3;
     if (come === 'pianeta') { o.y = y - 15; return { gambe: 'passo' + 'ABCD'[k], mani: [[-11, k & 2 ? -15 : -12], [9, k & 2 ? -12 : -15]], sottoPiedi: () => pianeta(o.x, y) }; } // in equilibrio su un pianeta che rotola
-    if (come === 'razzo') { o.y = y - 6 - Math.round(Math.sin(q * Math.PI) * 6) - Math.round((1 - q) * 6); return { gambe: 'seduto', mani: [[-9, -19], [6, -9]], sottoPiedi: () => missile(o.x - 7, o.y - 7) }; }
+    if (come === 'razzo') { o.y = y - 6 - Math.round(Math.sin(q * Math.PI) * 6) - Math.round((1 - q) * 6); return { gambe: 'seduto', mani: [[-9, -19], [7, -20]], sottoPiedi: () => missile(o.x - 7, o.y - 7) }; }
     if (come === 'uccelli') { o.y = y - Math.round((1 - q) * 12); return { gambe: k & 2 ? 'salto' : 'passoA', guarda: [1, -1], mani: [[-10, -24], [8, -25]], sottoPiedi: () => { for (const i of [-15, 5]) vola(o.x + i, o.y - 33, false, luogo().casco); } }; }
     if (come === 'capriola') { o.y = y - 2; return { gambe: 'salto', mani: [[-8, -12], [6, -12]], ruota: tic >> 1 & 3 }; }
-    o.y = y - (k & 1); return { gambe: 'passo' + 'ABCD'[k], mani: [[-6 - b, -10], [4 + b, -10]], sottoPiedi: () => { for (let n = 1; n < 4; n++) box(o.x - 6 - n * 4, y - 2 - (tic + n & 1) * 2, 4 - n, 4 - n, scuro ? 2 : 3); } };
+    const { su, posa } = andatura(); o.y = y - su; return { ...posa, sottoPiedi: () => { for (let n = 1; n < 4; n++) box(o.x - 6 - n * 4, y - 2 - (tic + n & 1) * 2, 4 - n, 4 - n, scuro ? 2 : 3); } };
   }
   function muovi(st) {
     const c = contesto();
@@ -1185,9 +1201,7 @@
         const verso = o.meta > o.x ? 1 : -1; o.sx = verso < 0;
         if (salto(verso, o.meta)) return SALTO;
         if (Math.abs(o.meta - o.x) < 2) { o.fa = 'scrive'; o.t = 46 + Math.random() * 30; return scrive(); }
-        o.x += verso; o.y = TERRA - (tic >> 1 & 1); // cammina saltellando
-        const k = tic >> 1 & 3, b = [4, 0, -4, 0][k];
-        return { gambe: 'passo' + 'ABCD'[k], mani: [[-6 - b, -8], [4 + b, -8]] };
+        o.x += verso; const { su, posa } = andatura(); o.y = TERRA - su; return posa; // cammina saltellando
       },
       fermo: scrive,
     },
@@ -1258,7 +1272,7 @@
           if (--o.t < 0 || festa) { festa = 0; o.t = 26; salta(o.x > (a + b) / 2 ? a : b, TERRA, 26, 20); }
           return sottoBraccio;
         }
-        if (o.fa === 'scaffale') { if (o.x !== 29) { salta(29, TERRA, 9, 12); return SALTO; } o.sx = true; if (++o.prende < 14) return { sx: true, mani: [[-6, -8], [8, -17 + (o.prende >> 2 & 1)]] }; o.fa = 'libro'; o.sx = false; }
+        if (o.fa === 'scaffale') { if (o.x !== 29) { salta(29, TERRA, 9, 12); return SALTO; } o.sx = true; if (++o.prende < 14) return { sx: true, mani: [0, [8, -17 + (o.prende >> 2 & 1)]] }; o.fa = 'libro'; o.sx = false; }
         if (o.x !== x || o.y !== y) { salta(...posto, 9, 13); return o.fa === 'libro' ? { ...SALTO, ...sottoBraccio, gambe: 'salto' } : SALTO; }
         o.fa = ''; o.sx = v < 0; o.prende = 0;
         if (festa) { festa = 0; salta(...posto, 7, 9); return SALTO; }
@@ -1272,7 +1286,7 @@
       },
       sorseggia() { // beve un sorso ogni tanto; sale il fumo
         const k = tic % 64, su = k > 44 ? Math.min(4, k - 44, 63 - k) : 0, i = 5 - (su >> 1), al = this.posto().q.steso ? 3 : 0; // sdraiato la tiene più alta, così le gambe si vedono
-        return { gambe: this.posto().q.steso ? 'steso' : 'seduto', chiusi: su > 2 || k < 16, mani: [[1, -9 - su - al], null], davanti: (a) => { a.linea(1, -15, i, -11 - su - al, 2, 2, corpo.man); tazza(a, i, -15 - su - al); }, fuma: su < 2 && [(i + 4) * this.posto().v, -18 - su], dx: this.posto().q.dondola ? -dondolio() : 0 };
+        return { gambe: this.posto().q.steso ? 'steso' : 'seduto', chiusi: su > 2 || k < 16, mani: [[i - 1, -11 - su - al, 1], null], davanti: (a) => { tazza(a, i, -15 - su - al); }, fuma: su < 2 && [(i + 4) * this.posto().v, -18 - su], dx: this.posto().q.dondola ? -dondolio() : 0 };
       },
       fermo() { return this.stato() === 'pausa' ? this.sorseggia() : this.stato() === 'studio' ? { ...(this.posto().q.modo === 'mano' ? inMano(-1) : { ...(this.posto().q.modo ? { gambe: 'seduto' } : {}), mani: [null, null] }), alTavolo: [-1, undefined], guarda: [0, 1], giu: 1 } : sottoBraccio; },
     },
@@ -1288,9 +1302,9 @@
         if (inVolo()) return { ...SALTO, guarda: [2, -1] };
         o.x = x; o.y = y;
         if (tic % 150 === 4 || festa) { festa = 0; salta(x, y, 7, 11); } // salta quando passa la stella cadente, poi la indica
-        return tic % 150 < 50 ? { guarda: [2, -1], mani: [[-6, -8], [8, -23]] } : this.fermo();
+        return tic % 150 < 50 ? { guarda: [2, -1], mani: [0, [8, -23]] } : this.fermo();
       },
-      fermo: () => ({ guarda: [2, 0], mani: [[-6, -8], [10, -12]] }),
+      fermo: () => ({ guarda: [2, 0], mani: [0, [10, -12]] }),
     },
   };
 
@@ -1316,11 +1330,7 @@
     o.scrive = posa.digita && !posa.dorme;
     if (posa.digita) { // il corpo sta dietro al tavolo, le mani sopra la tastiera
       omino(o.x, o.y, { sx: false, ...posa, mani: [null, null] }); st.scrivania();
-      for (const [n, [i, j]] of posa.mani.entries()) { // prima il braccio lontano, poi quello vicino
-        const x0 = o.x + (n ? 1 : 3), y0 = o.y - (n ? 13 : 15), x = o.x + i, y = o.y + j;
-        for (const [g, c] of [[1, 0], [0, corpo.man]]) for (let q = 0; q <= 16; q++) box(x0 + (x - x0) * q / 16 - g, y0 + (y - y0) * q / 16 - g, 3 + g * 2, 2 + g * 2, c);
-        box(x - 1, y - 1, 6, 4, 0); box(x, y, 4, 2, corpo.s);
-      }
+      for (const [n, [i, j]] of posa.mani.entries()) braccioBordato([o.x + (n ? 1 : 3), o.y - (n ? 13 : 15)], [o.x + i, o.y + j], 16, [o.x + i, o.y + j, 4]); // prima il braccio lontano, poi quello vicino
     } else { // dietro ai mobili se è seduto, davanti se è in giro
       if (dietro) omino(o.x + (posa.dx || 0), o.y, { sx: st.posto().v < 0, ...posa });
       if (st.scrivania) { st.scrivania(...(posa.alTavolo || [-1])); if (posa.sottoPiedi) posa.sottoPiedi(); if (inGiro) dietroLui(); }
