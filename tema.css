@@ -49,7 +49,7 @@ header h1 { font-size: 22px; letter-spacing: 0; font-weight: 700; }
 .chip, .chip.lv, .chip.fila { background: var(--testo); color: var(--fondo); }
 [style*="font-size:12px"] { font-size: 14px !important; }
 .chip svg { width: 14px; height: 14px; } .chip.fila svg { color: var(--fuoco); }
-header .ing { flex: none; margin-top: 2px; width: 44px; min-height: 44px; }
+header .ing { flex: none; position: relative; margin-top: 9px; width: 30px; min-height: 30px; } header .ing svg { width: 16px; height: 16px; } header .ing::before { content: ""; position: absolute; inset: -9px -7px; } /* piccolo da vedere, ma si tocca su 44 pixel */
 
 /* il bordo a pixel: quattro lati senza spigoli */
 button, input, select, dialog textarea, .blocco, .dafare, .agg, .quota, .tendina, .data-form, .corso, .stat, .hud, .lista li, .ultime li, .blocco-timer, .conto, .medaglia, .grafico, .serie {
@@ -89,6 +89,13 @@ nav button { min-height: 56px; padding: 8px 0 6px; gap: 5px; font-size: 14px; fo
 nav button svg { width: 24px; height: 24px; }
 nav button svg, header .ing svg, .tondo svg, svg.i { fill: currentColor; stroke: none; }
 nav button[aria-current="page"] { background: var(--pieno); color: var(--su); --l: var(--bordo-pieno); }
+/* timer acceso: giallo mentre studi, rosso in pausa, da qualunque scheda; al posto della clessidra c'è l'orologio della scena */
+nav button[data-fase] { padding: 5px 0 3px; gap: 4px; font-weight: 700; font-variant-numeric: tabular-nums; }
+nav button[data-fase] > :nth-child(2) { display: none; }
+nav button[data-fase="studio"] { background: var(--t6); color: var(--t0); }
+nav button[data-fase="pausa"] { background: var(--t5); color: var(--t4); }
+nav button svg.orologino { width: 30px; height: 30px; }
+.orologino .bordo, .orologino .segno, .orologino .quarti { fill: var(--t0); } .orologino .quarti { opacity: .5; } .orologino .faccia { fill: var(--t4); } .orologino .spicchio { fill: var(--t7); } [data-fase="pausa"] .orologino .spicchio { fill: var(--t5); }
 
 /* da fare: l'urgenza si legge dal pieno al vuoto, sempre con le parole */
 .dafare summary, .tendina summary, details.fatte summary { font-weight: 700; font-size: 17px; }

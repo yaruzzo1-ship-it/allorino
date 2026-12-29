@@ -165,7 +165,7 @@
       const k = corsoAperto && s.corsi.find((x) => x.id === corsoAperto), sue = k ? s.task.filter((t) => t.corsoId === k.id) : [];
       dati.corso = k && { categoria: k.categoria, fatte: sue.filter((t) => t.fatto).length / Math.max(1, sue.length) };
     }
-    if (c) dati.fase = c.restanoMs === null ? (c.studioMs % 3600000) / 3600000 : 1 - c.restanoMs / c.faseMs;
+    if (c) dati.fase = quotaFase(c);
     const insieme = carica('insieme', 'Magistrale'); if (insieme !== dati.insieme) { dati.insieme = insieme; o.cambiato = tic; }
   }
 
@@ -761,7 +761,7 @@
         const h = m - 13, hy = alto(m - 11); box(h + 1, hy - 2, 3, 3, n ? 2 : 3); box(h, hy - 3, 5, 1, 5); box(h + 1, hy - 4, 3, 1, 5); p(h + 2, hy - 1, acceso ? 6 : 2); // la casa del guardiano, lontana
         const g_ = (x, y, a) => { const q = tic + a >> 3 & 3, w = n ? 3 : tr ? 0 : 1; p(x, y, w); for (const s of [-1, 1]) { p(x + s, y - (q ? 1 : 0), w); p(x + s * 2, y - (q ? 1 : 0), w); p(x + s * 3, y + (q ? 0 : 1), w); } }; if (!n) for (const [k, y, a] of [[.35, 25, 0], [.31, 30, 9]]) g_((L * 1.2 - tic * k + 9999 * L) % (L * 1.3), y + Math.sin(tic * .05 + a) * 2, a); // i gabbiani in volo
         if (al) for (let k = 0; k < 6; k++) box((caso(k + 4) * L + tic * .05 + 99 * L) % (L + 40) - 40, or - 1 + k * 2, 22 + k * 2, 1, 4); // il banco di nebbia
-        if (acceso) { const g = Math.cos(tic * .045); for (let k = 14; k < L * 1.1; k++) for (let j = -k * .11; j <= k * .11; j++) if ((k + Math.round(j) * 2 + (tic >> 1)) % (n ? 3 : 4) === 0) p(lx + g * k, ly - 7 - k * .06 + j, 6); } // il fascio che gira
+        if (acceso) { const g = Math.cos(tic * .045); for (let k = 14; k < L * 1.1; k++) for (let j = -k * .11; j <= k * .11; j++) if ((k + Math.round(j) * 2 + (tic >> 1)) % (n ? 3 : 4) === 0) { const y = ly - 7 - k * .06 + j; if (y > 21.5) p(lx + g * k, y, 6); } } // il fascio che gira: sta dentro la vetrata, mai sopra il telaio
         const grata = n ? 3 : 0; for (let x = 2; x < L; x += 12) { box(x, 46, 1, 11, grata); linea(x, 47, x + 12, 56, 1, grata); linea(x + 12, 47, x, 56, 1, grata); } box(0, 46, L, 1, grata); // l'inferriata a X del ballatoio
         const grida = !n && tic % 170 > 146, saltella = grida && tic & 4 ? 1 : 0; conBordo(() => figura(n ? ['........', '..www...', '.wwkkw..', 'ggwyywww', 'kggggwww', '..wwwww.', '...y....'] : grida ? ['....ww.y', '....wky.', '....ww.y', '.gggww..', 'kgggw...', 'k.www...', '...y.y..'] : ['....ww..', '....wkyy', '....ww..', '.gggww..', 'kgggw...', 'k.www...', '...y.y..'], 42, 39 - saltella, { w: 4, k: 0, g: n ? 2 : 3, y: 6 }), 0); if (n) sonno(52, 38, 10); // il gabbiano, fuori sulla ringhiera: ogni tanto grida, di notte dorme con il becco sotto l'ala
         // i riflessi: in ogni vetro una striscia larga e una sottile, in diagonale, che schiariscono quello che c'è dietro

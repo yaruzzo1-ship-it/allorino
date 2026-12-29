@@ -40,7 +40,34 @@ function concludi(adesso = Date.now()) {
   disegnaTimer();
 }
 
+// L'orologio della scena, in piccolo, per la scheda Timer: lo spicchio colorato è il tempo già passato, la lancetta dice a che punto è.
+function orologino(quota) {
+  const giro = Math.PI * 2, c = 7, q = 6, strati = { bordo: '', faccia: '', spicchio: '', quarti: '', segno: '' };
+  const p = (dove, x, y) => { strati[dove] += `M${x} ${y}h1v1h-1z`; };
+  for (let j = -c; j <= c; j++) for (let i = -c; i <= c; i++) {
+    const r = Math.hypot(i, j);
+    if (r < q + .4) p((Math.atan2(i, -j) + giro) % giro <= quota * giro ? 'spicchio' : 'faccia', c + i, c + j); else if (r < c + .4) p('bordo', c + i, c + j);
+  }
+  for (let k = 1; k <= q; k++) for (const [x, y] of [[k, 0], [-k, 0], [0, k], [0, -k]]) p('quarti', c + x, c + y); // l'orologio diviso in quattro
+  for (let k = 0; k < q; k += .5) p('segno', Math.round(c + Math.sin(quota * giro) * k), Math.round(c - Math.cos(quota * giro) * k));
+  return `<svg class="orologino" viewBox="0 0 15 15" shape-rendering="crispEdges">${Object.entries(strati).map(([nome, d]) => `<path class="${nome}" d="${d}"/>`).join('')}</svg>`;
+}
+
+// La scheda Timer in basso: a timer acceso è colorata da ogni schermata e mostra l'orologio e il tempo che manca (a «Libero» quello passato).
+function aggiornaNav() {
+  const tasto = document.querySelector('#nav [data-scheda="timer"]');
+  if (!tasto) return;
+  tasto.querySelector('.orologino')?.remove();
+  if (!timer) { delete tasto.dataset.fase; tasto.removeAttribute('aria-label'); tasto.lastChild.textContent = 'Timer'; return; }
+  const c = timerCalcola(timer, Date.now()), tempo = mmss(c.restanoMs ?? c.studioMs);
+  tasto.dataset.fase = c.fase;
+  tasto.prepend(icona(orologino(quotaFase(c))));
+  tasto.lastChild.textContent = tempo;
+  tasto.setAttribute('aria-label', `Timer, ${c.fase}: ${c.restanoMs === null ? 'passati' : 'mancano'} ${tempo}`);
+}
+
 function aggiornaCifre() {
+  aggiornaNav();
   if (!timer) return;
   const c = timerCalcola(timer, Date.now());
   const ciclo = MODALITA[timer.modalita];

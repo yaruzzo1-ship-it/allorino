@@ -264,6 +264,9 @@ function timerCalcola(timer, adesso) {
   };
 }
 
+// Quanta parte della fase è già passata (0-1): la mostrano l'orologio della scena e quello nella scheda Timer. Il Libero non finisce mai: conta l'ora in corso.
+const quotaFase = (c) => (c.restanoMs === null ? (c.studioMs % 3600000) / 3600000 : 1 - c.restanoMs / c.faseMs);
+
 // Salta il resto della fase in corso, qualunque sia: si passa subito alla successiva. Libero e pausa a mano non si saltano.
 function timerSalta(timer, adesso) {
   const ciclo = MODALITA[timer.modalita];
@@ -407,6 +410,6 @@ const nuovoId = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? cryp
 if (typeof module !== 'undefined') {
   module.exports = {
     CATEGORIE, FASCE, MODALITA, MODALITA_TASTI, etichettaCiclo, tortaCiclo, ATTESA_MS, passoDi, unitaDi, dopo, raggruppaSessioni, lunediDi, primoDelMese, minutiDal, timerBlocchi, coloreOre, ore, SOGLIA_SESSIONE_MIN, pianoGiorni, pianoDelGiorno, cambiaGiorno, quotaDelGiorno, giornoLocale, piuGiorni, quandoDa, istante, giornoDi, quotaOggi, ORE_PER_LIVELLO, livelloDa, giocatore,
-    minutiNelGiorno, validaSessione, applicaOperazioni, gruppiUrgenza, pillolaQuando, timerCalcola, timerSalta, timerConcludi, ricontrolla, Coda, nuovoId,
+    minutiNelGiorno, validaSessione, applicaOperazioni, gruppiUrgenza, pillolaQuando, timerCalcola, timerSalta, quotaFase, timerConcludi, ricontrolla, Coda, nuovoId,
   };
 }

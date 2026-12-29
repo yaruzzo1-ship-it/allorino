@@ -39,8 +39,9 @@ function mostra(nome) {
   });
   $('app').style.setProperty('--accento', `var(--${nome})`);
   $('app').classList.toggle('scuro', nome === 'grafici');
-  $('nav').replaceChildren(...SCHEDE.map(([id, titolo, d]) => h('button', { type: 'button', style: `--a: var(--${id})`, 'aria-current': id === nome ? 'page' : false, onclick: () => mostra(id) },
-    icona(`<svg viewBox="0 0 24 24">${d}</svg>`), titolo)));
+  $('nav').replaceChildren(...SCHEDE.map(([id, titolo, d]) => h('button', { type: 'button', 'data-scheda': id, style: `--a: var(--${id})`, 'aria-current': id === nome ? 'page' : false, onclick: () => mostra(id) },
+    icona(`<svg viewBox="0 0 24 24">${d}</svg>`), h('span', {}, titolo))));
+  aggiornaNav();
   if (nome === 'grafici') aggiornaGrafici();
   disegna();
 }
