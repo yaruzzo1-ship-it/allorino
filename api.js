@@ -132,6 +132,9 @@ const ACCESO = aPixel(['.....#.....', '.....#.....', '..##.#.##..', '.##..#..##.
 // Il triangolo di Google Drive nei toni verdi di Corsi: verde, giallo e chiaro al posto di verde, giallo e blu.
 const DRIVE = aPixel(['......vgggggg......', '.....vvggggggg.....', '.....vvvgggggg.....', '....vvvvggggggg....', '....vvvvvgggggg....', '...vvvvvvggggggg...', '...vvvvvv.gggggg...', '..vvvvvv...gggggg..', '..vvvvvv...gggggg..',
   '.vvvvvv.....gggggg.', 'vvvvvvv.....ggggggg', 'vvvvvvbbbbbbbbbbbbb', '.vvvvvbbbbbbbbbbbb.', '.vvvvbbbbbbbbbbbbb.', '..vvvbbbbbbbbbbbb..', '..vvbbbbbbbbbbbbb..', '...bbbbbbbbbbbbb...'], { v: 'var(--t2)', g: 'var(--t6)', b: 'var(--t4)' });
+// Il tocco dell'e-learning (Moodle) e l'omino con la T di Teams, anche loro nei toni di Corsi.
+const TOCCO = aPixel(['.......g.......', '.....ggggg.....', '...ggggggggg...', '.ggggggggggggg.', 'ggggggggggggggg', '.ggggggggggggg.', '...ggggggggg..b', '...v.ggggg.v..b', '...vvv.g.vvv..b', '...vvvvvvvvv.bb', '....vvvvvvv..bb'], { v: 'var(--t2)', g: 'var(--t6)', b: 'var(--t4)' });
+const TEAMS = aPixel(['.........gg....', '........gggg...', '........gggg.vv', 'bbbbbbbb.gg..vv', 'b......b.......', 'bbb..bbbgggg.vv', 'bbb..bbbggggvvv', 'bbb..bbbggggvvv', 'bbb..bbbggggvv.', 'bbbbbbbbgggg...', '....gggggg.....'], { v: 'var(--t2)', g: 'var(--t6)', b: 'var(--t4)' });
 const icona = (html) => { const s = document.createElement('span'); s.innerHTML = html; return s.firstChild; };
 // Una finestra aperta senza dare il fuoco a nessun campo: la tastiera del telefono non deve comparire da sola.
 function apriFinestra(d) {

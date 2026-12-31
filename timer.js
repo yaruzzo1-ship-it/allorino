@@ -162,7 +162,6 @@ function iniziaTimer() {
       h('div', { class: 'scelta' }, h('button', { type: 'button', style: 'min-height:48px;font-weight:600;flex:2', onclick: () => concludi() }, 'Concludi e salva')))),
     aggiungi,
     h('h2', {}, 'Minuti registrati'),
-    h('p', { class: 'chiave-durata' }, ['meno di 40 min', 'da 40 min', 'da 80 min'].map((t, i) => h('span', {}, h('i', { class: `dura-${i}`, 'aria-hidden': 'true' }), t))),
     h('div', { id: 't-registrati' }));
   setInterval(() => { if (timer) aggiornaCifre(); }, 1000);
 }

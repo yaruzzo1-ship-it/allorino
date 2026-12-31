@@ -2,6 +2,11 @@
 const GIORNI_FATTE = 7; // le task fatte restano consultabili per una settimana
 const POSTA = 'https://outlook.cloud.microsoft/mail/';
 const APPELLI = 'https://uninsubria.esse3.cineca.it/auth/studente/Appelli/AppelliF.do?menu_opened_cod=menu_link-navbox_studenti_Esami';
+const ELEARNING = 'https://elearning.uninsubria.it/my/courses.php';
+// Teams: su Android chiede di aprire l'app; se non c'è, o altrove, si apre la pagina web.
+const TEAMS_WEB = 'https://teams.microsoft.com/', android = /Android/.test(navigator.userAgent);
+const TEAMS_APP = `intent://teams.microsoft.com/#Intent;scheme=msteams;package=com.microsoft.teams;S.browser_fallback_url=${encodeURIComponent(TEAMS_WEB)};end`;
+const porta = (nome, simbolo, href, descrizione = nome) => h('a', { href, ...(href.startsWith('https') ? { target: '_blank' } : {}), rel: 'noopener', title: descrizione, 'aria-label': descrizione }, icona(simbolo), nome);
 let corsoAperto = '';
 let riordino = null; // elenco degli id mentre «Riordina» è attivo
 let tipoData = 'Esame';
@@ -162,7 +167,8 @@ function cartaCorso(c, s) {
       h('h2', { style: 'cursor:pointer', tabindex: 0, role: 'button', 'aria-expanded': aperto, onclick: () => { corsoAperto = aperto ? '' : c.id; disegnaCorsi(); },
         onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } } },
         h('i', { class: 'area', style: `background:${colorePer(c)}` }), nomeCorso(c), votoDi(c) ? h('span', { class: 'voto' }, votoDi(c)) : null)),
-    h('div', { class: 'riga' }, c.drive ? h('a', { class: 'drive', href: c.drive, target: '_blank', rel: 'noopener', 'aria-label': `Cartella Drive di ${c.nome}`, title: 'Cartella Drive' }, icona(DRIVE)) : h('span', {}),
+    h('div', { class: 'riga' }, h('span', { class: 'simboli' }, c.drive ? h('a', { class: 'drive', href: c.drive, target: '_blank', rel: 'noopener', 'aria-label': `Cartella Drive di ${c.nome}`, title: 'Cartella Drive' }, icona(DRIVE)) : null,
+      h('a', { class: 'drive', href: ELEARNING, target: '_blank', rel: 'noopener', 'aria-label': `E-learning, da ${c.nome}`, title: 'E-learning' }, icona(TOCCO))),
       h('span', { class: 'tenue' }, daFare + fatteN ? `${fatteN} fatte, ${daFare} da fare` : 'Nessuna task')),
     blocchetti(c, daFare, fatteN), contoGiorni(c, s), aperto ? dettaglio(c, s) : null);
 }
@@ -194,7 +200,7 @@ function disegnaCorsi() {
   const ultime = h('section', { class: 'ultime', 'aria-label': 'Ultime modifiche' });
   radice.replaceChildren(
     h('div', { class: 'testa-sez' }, h('span', {}), h('button', { type: 'button', class: 'mod', onclick: () => { riordino = s.corsi.map((c) => c.id); disegnaCorsi(); } }, 'Riordina')),
-    h('div', { class: 'porte' }, h('a', { href: POSTA, target: '_blank', rel: 'noopener' }, icona(BUSTA), 'Posta'), h('a', { href: APPELLI, target: '_blank', rel: 'noopener' }, icona(CALENDARIO), 'Prenota appelli')),
+    h('div', { class: 'porte' }, porta('Posta', BUSTA, POSTA, 'Posta universitaria'), porta('Appelli', CALENDARIO, APPELLI, 'Prenota appelli'), porta('Teams', TEAMS, android ? TEAMS_APP : TEAMS_WEB, 'Apri Teams')),
     ...magistrale.map((c) => cartaCorso(c, s)),
     triennale.length ? h('details', { class: 'dafare triennale', style: 'margin-top:12px' }, h('summary', {}, 'Triennale'), ...triennale.map((c) => cartaCorso(c, s))) : null,
     ultime);

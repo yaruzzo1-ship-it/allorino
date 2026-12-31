@@ -95,12 +95,15 @@ function disegnaPiano(s) {
   const prossimi = giorni.filter((g) => g.n > 0 && !g.fatta);
   const media = prossimi.length ? Math.round((prossimi.reduce((n, g) => n + g.n, 0) / prossimi.length) * 10) / 10 : 0;
 
-  // Da dove a dove: gli stessi due numeri di quando hai creato il piano.
+  // Da dove a dove: gli stessi due numeri di quando hai creato il piano. Stanno in una riga di testo e si salvano da soli quando esci dai due campi.
   const da = h('input', { type: 'number', min: 1, step: passo, value: Math.round((inizio + 1) * 100) / 100, 'aria-label': `Da ${singolare(unita)}` });
   const a = h('input', { type: 'number', min: 1, step: passo, value: t.totale, 'aria-label': `Fino a ${singolare(unita)}` });
+  const primaDa = da.value, primaA = a.value;
   const salvaIntervallo = () => {
+    if (da.value === primaDa && a.value === primaA) return;
     const nuovo = da.value === '' || a.value === '' ? { errore: 'Scrivi tutti e due i numeri.' } : cambiaIntervallo(t, Number(da.value) - 1, Number(a.value));
-    if (nuovo.errore) return alert(nuovo.errore);
+    if (nuovo.errore) { da.value = primaDa; a.value = primaA; return mostraErrore(nuovo.errore); }
+    mostraErrore('');
     const gruppo = nuovoId();
     if (nuovo.svolto === t.svolto && giorni.some((g) => g.fatta)) accoda('pianoGiorni', { id: t.id, giorni: fissaFatti(t, s.oggi, base) }, `Resta fatto quello che hai fatto: ${t.titolo}`, gruppo);
     if (nuovo.svolto !== t.svolto) { const q = carica('quote', {}); delete q[t.id]; salva('quote', q); } // il segnalibro si è spostato: il piano di oggi riparte da lì
@@ -138,7 +141,7 @@ function disegnaPiano(s) {
       : h('div', { class: 'quota', role: 'status' }, h('b', {}, 'Piano completato')),
     barraPiano(t, corso),
     h('div', { class: 'intervallo' }, h('span', { class: 'tenue' }, `${num(Math.max(t.svolto - inizio, 0))} su ${num(t.totale - inizio)} ${unita}`),
-      h('label', {}, 'da', da), h('label', {}, 'a', a), h('button', { type: 'button', 'aria-label': `Cambia da che ${singolare(unita)} a che ${singolare(unita)} va il piano`, onclick: salvaIntervallo }, 'Cambia')),
+      h('span', { class: 'da-a', onfocusout: (e) => { if (!e.currentTarget.contains(e.relatedTarget)) salvaIntervallo(); }, onkeydown: (e) => { if (e.key === 'Enter') e.target.blur(); } }, h('label', {}, 'da', da), h('label', {}, 'a', a))),
     h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;margin-top:12px' },
       h('div', { class: 'data-form', style: 'flex:1 1 150px;min-width:0' }, h('h2', { style: 'margin:0 0 8px;font-size:14px;color:var(--corsi)' }, 'A che punto sei'),
         h('div', { class: 'scelta', style: 'margin-top:0' }, punto, h('button', { type: 'button', class: 'grande', style: 'min-height:44px;font-size:15px;margin:0;width:auto;flex:none;padding:0 14px', onclick: () => {

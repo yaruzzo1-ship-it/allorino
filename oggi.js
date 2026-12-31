@@ -64,7 +64,7 @@ function riga(v, gruppo, oggi) {
     h('button', { class: 'voce', type: 'button', onclick: modifica },
       h('span', { class: 't' }, v.titolo),
       h('small', {}, h('i', { class: 'area', style: `background:${colorePer(v.corso)}` }), nomeCorso(v.corso)),
-      v.tipo === 'quota' ? h('span', { class: 'va-in-corsi' }, icona(icona_('libro')), 'Piano di studio in Corsi', h('b', { 'aria-hidden': 'true' }, '›')) : null),
+      v.tipo === 'quota' ? h('span', { class: 'va-in-corsi', title: 'Apre il piano di studio in Corsi' }, icona(icona_('libro')), 'Corsi', h('b', { 'aria-hidden': 'true' }, '›')) : null),
     h('span', { class: 'quando' }, v.nota ? h('span', { class: 'nota-ic', role: 'img', 'aria-label': 'Ha una nota' }, icona(NOTA)) : null, pill));
 }
 
