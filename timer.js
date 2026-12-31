@@ -162,6 +162,7 @@ function iniziaTimer() {
       h('div', { class: 'scelta' }, h('button', { type: 'button', style: 'min-height:48px;font-weight:600;flex:2', onclick: () => concludi() }, 'Concludi e salva')))),
     aggiungi,
     h('h2', {}, 'Minuti registrati'),
+    h('p', { class: 'chiave-durata' }, ['meno di 40 min', 'da 40 min', 'da 80 min'].map((t, i) => h('span', {}, h('i', { class: `dura-${i}`, 'aria-hidden': 'true' }), t))),
     h('div', { id: 't-registrati' }));
   setInterval(() => { if (timer) aggiornaCifre(); }, 1000);
 }
@@ -174,7 +175,7 @@ function rigaSessione(x, giorno, s) {
   const corso = s.corsi.find((c) => c.id === x.corsoId);
   const nome = corso ? nomeCorso(corso) : x.corso;
   if (!aperta) {
-    return h('li', {},
+    return h('li', { class: `dura-${fasciaSessione(minutiSessioneNelGiorno(x, giorno))}` },
       h('div', { class: 'voce' }, h('span', { class: 't' }, x.fine ? `Dalle ${orario(x.inizio)} alle ${orario(x.fine)}` : 'Solo il giorno'),
         h('small', {}, nome)),
       // un rettangolino per ogni blocco della sessione, accanto ai minuti: si vede quanti sono prima di aprire la modifica

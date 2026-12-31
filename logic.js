@@ -88,14 +88,19 @@ function pianoGiorni({ svolto, totale, scadenza, oggi, giorni = {}, unita }) {
   const data = (i) => piuGiorni(oggi, i);
   const fuori = [];
   let da = passi(svolto) + 1;
-  for (let i = 0; i < quanti && resto > 0; i++) {
+  for (let i = 0; i < quanti; i++) {
+    if (resto <= 0 && fissiMano[data(i)] !== 0) continue; // finito il lavoro restano in elenco solo i giorni liberi, così si possono riaccendere
     let liberi = 0, fissi = 0;
     for (let k = i; k < quanti; k++) { if (fissiMano[data(k)] === undefined) liberi++; else if (k > i) fissi += fissiMano[data(k)]; }
     const n = Math.min(fissiMano[data(i)] !== undefined ? fissiMano[data(i)] : Math.ceil(Math.max(resto - fissi, 0) / liberi), resto);
     fuori.push({ giorno: data(i), da, a: da + n - 1, n });
     da += n; resto -= n;
   }
-  if (resto > 0) { const u = fuori[fuori.length - 1]; u.a += resto; u.n += resto; } // i giorni cambiati a mano non bastano: il resto va all'ultimo
+  if (resto > 0) { // i giorni cambiati a mano non bastano: il resto va all'ultimo in cui si studia (se sono tutti liberi, all'ultimo)
+    const u = fuori.findLastIndex((g) => g.n > 0), k = u < 0 ? fuori.length - 1 : u;
+    fuori[k].a += resto; fuori[k].n += resto;
+    fuori.slice(k + 1).forEach((g) => { g.da += resto; g.a += resto; });
+  }
   // `prima` è dove eri prima di quel giorno; `da` è il primo numero dell'intervallo.
   return fuori.map((g) => { const prima = (g.da - 1) * passo; return { ...g, prima, da: dopo(prima, unita), a: g.a * passo, n: g.n * passo }; });
 }
@@ -114,6 +119,31 @@ function cambiaGiorno(task, g, n, oggi) {
   const giorni = Object.fromEntries(Object.entries(task.giorni || {}).filter(([k]) => k >= oggi)); // i giorni passati non servono più
   giorni[g.giorno] = quanto;
   return { giorni, svolto: g.fatta && task.svolto === g.a && quanto !== g.n ? g.prima + quanto : null };
+}
+
+// I giorni a mano più quelli già fatti, fissati come sono: ricalcolando il piano non si allungano e non tornano da fare.
+function fissaFatti(task, oggi, base) {
+  const fatti = pianoDelGiorno(task, oggi, base).giorni.filter((x) => x.fatta).map((x) => [x.giorno, x.n]);
+  return { ...(task.giorni || {}), ...Object.fromEntries(fatti) };
+}
+
+// «Non studio quel giorno»: i giorni del piano con quello libero, oppure null se è l'unico rimasto e il lavoro non può andare da nessun'altra parte.
+function giornoLibero(task, g, oggi, base) {
+  const fissi = fissaFatti(task, oggi, base), { giorni } = cambiaGiorno({ ...task, giorni: fissi }, g, 0, oggi);
+  const eraFatto = new Set(pianoDelGiorno(task, oggi, base).giorni.filter((x) => x.fatta).map((x) => x.giorno));
+  // il lavoro finirebbe in un giorno libero o in uno già fatto: non ne resta un altro
+  return pianoDelGiorno({ ...task, giorni }, oggi, base).giorni.some((x) => (x.n > 0 && giorni[x.giorno] === 0) || (eraFatto.has(x.giorno) && !x.fatta)) ? null : giorni;
+}
+
+// Da dove parte e dove finisce il piano. Il segnalibro non esce mai dall'intervallo: se non avevi ancora iniziato segue l'inizio nuovo.
+// Restituisce { inizio, totale, svolto } oppure { errore }.
+function cambiaIntervallo(task, inizio, totale) {
+  const mezzi = (x) => Number.isFinite(x) && Number.isInteger(x / passoDi(task.unita));
+  if (!mezzi(inizio) || !mezzi(totale) || inizio < 0) return { errore: 'Servono numeri interi o con mezzo (2,5).' };
+  if (inizio >= totale) return { errore: 'L\'ultimo numero deve essere più grande del primo.' };
+  const fermo = task.svolto <= (task.inizio || 0);
+  if (!fermo && totale < task.svolto) return { errore: `Sei già a ${String(task.svolto).replace('.', ',')}: l'ultimo numero non può essere più piccolo.` };
+  return { inizio, totale, svolto: fermo ? inizio : Math.max(task.svolto, inizio) };
 }
 
 function quotaDelGiorno(task, oggi, base) {
@@ -203,6 +233,11 @@ function minutiDal(da, oggi, sessioni, perGiorno = {}) {
 }
 
 // Giallo fino a un'ora, arancione sopra l'ora, rosso sopra le tre ore.
+// Il colore di una sessione nel Timer dice quanto è durata, a passi di 40 minuti: 0 sotto i 40, 1 da 40, 2 da 80 in su. Conta i minuti arrotondati, gli stessi che si leggono sulla riga.
+const MINUTI_PER_LIBRO = 40;
+const fasciaSessione = (minuti) => Math.min(2, Math.floor(Math.round(minuti) / MINUTI_PER_LIBRO));
+// La pila di libri nella scena del Timer: uno ogni 40 minuti di studio del giorno, al massimo cinque.
+const libriDi = (minuti) => Math.min(5, Math.floor(Math.round(minuti) / MINUTI_PER_LIBRO));
 const coloreOre = (minuti) => (minuti > 180 ? 'rosso' : minuti > 60 ? 'arancio' : 'giallo');
 
 // Il testo della pillola di una voce: giorno (oggi, domani, ieri, gio 17) e, se c'è l'ora, anche quella. Come in Nodino.
@@ -371,7 +406,8 @@ function applicaOperazioni(stato, ops) {
     else if (azione === 'taskElimina') s.task = s.task.filter((x) => x.id !== c.id);
     else if (azione === 'taskModifica' && task(c.id)) Object.assign(task(c.id), Object.fromEntries(Object.entries({ titolo: c.titolo, quando: c.quando, corsoId: c.corsoId, nota: c.nota }).filter(([, v]) => v !== undefined)));
     else if (azione === 'taskCrea') s.task.push({ id: c.id, titolo: c.titolo, corsoId: c.corsoId, quando: c.quando, unita: '', totale: 0, svolto: 0, fatto: false, giorni: {}, nota: c.nota || '' });
-    else if (azione === 'pianoCrea') s.task.push({ id: c.id, titolo: c.titolo, corsoId: c.corsoId, quando: c.scadenza || '', unita: c.unita, totale: c.totale, svolto: c.svolto, fatto: false, giorni: {} });
+    else if (azione === 'pianoCrea') s.task.push({ id: c.id, titolo: c.titolo, corsoId: c.corsoId, quando: c.scadenza || '', unita: c.unita, totale: c.totale, svolto: c.svolto, inizio: c.inizio || 0, fatto: false, giorni: {} });
+    else if (azione === 'pianoIntervallo' && task(c.id)) Object.assign(task(c.id), { inizio: c.inizio, totale: c.totale, svolto: c.svolto, fatto: c.svolto >= c.totale, modificata: adesso });
     else if (azione === 'pianoGiorni' && task(c.id)) task(c.id).giorni = c.giorni;
     else if (azione === 'segnalibro' && task(c.id)) { task(c.id).svolto = c.svolto; if (task(c.id).totale) { task(c.id).fatto = c.svolto >= task(c.id).totale; task(c.id).modificata = adesso; } }
     else if (azione === 'corsoData') {
@@ -409,7 +445,7 @@ const nuovoId = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? cryp
 
 if (typeof module !== 'undefined') {
   module.exports = {
-    CATEGORIE, FASCE, MODALITA, MODALITA_TASTI, etichettaCiclo, tortaCiclo, ATTESA_MS, passoDi, unitaDi, dopo, raggruppaSessioni, lunediDi, primoDelMese, minutiDal, timerBlocchi, coloreOre, ore, SOGLIA_SESSIONE_MIN, pianoGiorni, pianoDelGiorno, cambiaGiorno, quotaDelGiorno, giornoLocale, piuGiorni, quandoDa, istante, giornoDi, quotaOggi, ORE_PER_LIVELLO, livelloDa, giocatore,
+    CATEGORIE, FASCE, MODALITA, MODALITA_TASTI, etichettaCiclo, tortaCiclo, ATTESA_MS, passoDi, unitaDi, dopo, raggruppaSessioni, lunediDi, primoDelMese, minutiDal, timerBlocchi, coloreOre, fasciaSessione, libriDi, ore, SOGLIA_SESSIONE_MIN, pianoGiorni, pianoDelGiorno, cambiaGiorno, giornoLibero, fissaFatti, cambiaIntervallo, quotaDelGiorno, giornoLocale, piuGiorni, quandoDa, istante, giornoDi, quotaOggi, ORE_PER_LIVELLO, livelloDa, giocatore,
     minutiNelGiorno, validaSessione, applicaOperazioni, gruppiUrgenza, pillolaQuando, timerCalcola, timerSalta, quotaFase, timerConcludi, ricontrolla, Coda, nuovoId,
   };
 }

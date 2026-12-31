@@ -123,6 +123,9 @@ li.fatta .sc { background: none; color: var(--tenue); box-shadow: none; outline:
 .ultime li { background: var(--fondo); font-size: 15px; margin-bottom: 9px; color: var(--testo); } .ultime h2, .ultime button, .testa-ult button { font-size: 14px; }
 .testa-ult { margin-bottom: 12px; } .testa-ult h2 { font-size: 16px; }
 
+/* la quota di un piano dice dove porta: stesso libro della scheda Corsi */
+.va-in-corsi { display: inline-flex; align-items: center; gap: 6px; margin-top: 7px; padding: 4px 8px; font: 700 13px/1.2 var(--gioco); background: var(--tinta); color: var(--su-tinta); box-shadow: inset 0 -3px 0 var(--filo); } .va-in-corsi svg.i { width: 16px; height: 16px; } .va-in-corsi b { font-size: 16px; }
+
 /* le aree di studio: un simbolo ciascuna al posto del quadratino colorato */
 .area { width: 18px; height: 18px; border-radius: 0; background: currentColor !important; -webkit-mask: var(--s, none) center / contain no-repeat; mask: var(--s, none) center / contain no-repeat; }
 .area[style*="--mat"] { --s: var(--s-matematica); } .area[style*="--cla"] { --s: var(--s-classica); } .area[style*="--mod"] { --s: var(--s-moderna); }
@@ -138,6 +141,9 @@ li.fatta .sc { background: none; color: var(--tenue); box-shadow: none; outline:
 .testa-corso { margin: 0 -12px 10px; padding: 5px 12px; background: var(--t1); color: var(--t4); } .testa-corso h2 .area { color: var(--t6); }
 .testa-corso .tondo::before { box-shadow: 0 -2px 0 var(--bordo-pieno), 0 2px 0 var(--bordo-pieno), -2px 0 0 var(--bordo-pieno), 2px 0 0 var(--bordo-pieno); } .testa-corso .tondo.fatta::before { background: var(--t6); } .testa-corso .tondo.fatta { color: var(--t0); }
 #s-corsi .lista li:has(.quando) { flex-wrap: wrap; } #s-corsi .lista li .voce { flex: 1 1 60%; } #s-corsi .lista li .quando { flex: 1 0 100%; padding: 0 10px 10px 48px; margin: -4px 0 0; justify-content: flex-start; } /* la data sotto il titolo: il titolo ha tutta la riga */
+/* fuori dai corsi: posta e appelli, due tasti; Drive è il suo triangolo */
+.porte { display: flex; gap: 12px; margin: 0 2px 18px; } .porte a { flex: 1 1 0; display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 48px; padding: 4px 8px; font: 700 14px/1.2 var(--gioco); color: var(--testo); background: var(--fondo); text-decoration: none; box-shadow: 0 -2px 0 var(--filo), 0 2px 0 var(--filo), -2px 0 0 var(--filo), 2px 0 0 var(--filo), inset 0 -4px 0 var(--ombra); } .porte a + a { flex-grow: 1.4; } .porte a:active, a.drive:active { transform: translateY(2px); }
+.corso a.drive { display: grid; place-items: center; width: 48px; height: 44px; } a.drive svg.i { width: 38px; height: 34px; }
 .corso h2 { font-size: 18px; line-height: 1.25; font-weight: 700; gap: 10px; min-height: 48px; color: inherit; } .corso h2 .area { width: 26px; height: 26px; }
 .corso .riga { font-size: 15px; margin-top: 2px; } .corso a { color: var(--testo); text-decoration-thickness: 2px; min-height: 30px; }
 .tenue { font-size: 14px; }
@@ -151,11 +157,19 @@ li.fatta .sc { background: none; color: var(--tenue); box-shadow: none; outline:
 .conto span:nth-child(2) { color: inherit; white-space: nowrap; }
 .cestino-pic { width: 44px; height: 40px; margin: -3px -4px -3px 0; }
 button.cestino, button.cestino-pic { background: var(--t5); color: var(--t4); --l: var(--elimina); } /* elimina è sempre un tasto rosso pieno */
-.piano-btn { padding-left: 22px; background: linear-gradient(90deg, var(--t1) 0 9px, var(--linea) 9px 12px, transparent 0) var(--tinta); color: var(--su-tinta); --l: var(--linea); margin-top: 14px; } .piano-btn b { font-size: 16px; line-height: 1.25; } .piano-btn small { color: inherit; font-size: 14px; } .piano-btn .freccia { color: inherit; }
+/* i piani di studio sono le voci di menu del computer: il cursore dice quale è scelta, e quella scelta è accesa */
+.piano-btn { padding-left: 10px; background: var(--tinta); color: var(--su-tinta); --l: var(--linea); margin-top: 14px; } .piano-btn .cursore svg.i { display: block; width: 10px; height: 18px; color: var(--t6); }
+.piano-btn[aria-current] { background: var(--pieno); color: var(--su); --l: var(--bordo-pieno); cursor: default; } .piano-btn[aria-current] .cursore svg.i { color: var(--t0); } .piano-btn[aria-current]:active { transform: none; } .piano-btn b { font-size: 16px; line-height: 1.25; } .piano-btn small { color: inherit; font-size: 14px; }
 .nuovo-task { grid-template-columns: minmax(0, 1fr) 48px; gap: 10px; margin: 18px 0 6px; padding: 10px 10px 14px; background: var(--t1); box-shadow: 0 -2px 0 var(--linea), 0 5px 0 var(--linea), -2px 0 0 var(--linea), 2px 0 0 var(--linea); } /* la tastiera: i campi sono tasti */ .nuovo-task .data-ora { min-width: 0; gap: 8px; } .nuovo-task .data-ora input { min-width: 0; padding-left: 8px; padding-right: 6px; flex: 1 1 64%; } .nuovo-task .data-ora input + input { flex-basis: 36%; }
 .nuovo-task :is(input, button) { --l: var(--t0); box-shadow: 0 -2px 0 var(--l), 0 2px 0 var(--l), -2px 0 0 var(--l), 2px 0 0 var(--l), inset 0 -4px 0 var(--ombra); } .nuovo-task button.piu { background: var(--t6); color: var(--t0); box-shadow: 0 -2px 0 var(--l), 0 2px 0 var(--l), -2px 0 0 var(--l), 2px 0 0 var(--l), inset 0 -4px 0 var(--t2); }
  .tendina { margin-top: 16px; } .quando-btn { color: var(--testo); }
 .sett, .sett span, .sett b { font-size: 14px; color: var(--testo); } .lista li.oggi-r { --l: var(--linea); --q: 3px; } .lista li.riposo { opacity: 1; background: none; }
+/* la pagina del piano: lo schermo del corso resta lo stesso, sotto il menu c'è il programma aperto */
+.piano .testa-corso { display: flex; align-items: center; gap: 10px; } .piano .testa-corso .indietro { background: var(--t0); } .piano .testa-corso h2 { min-width: 0; }
+.piano .data-form h2, .piano h2.sett { min-height: 0; font: 700 14px/1.3 var(--gioco); } .piano h2.sett { margin: 18px 0 9px; justify-content: space-between; }
+.intervallo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; } .intervallo > .tenue { flex: 1 0 100%; } .intervallo label { display: flex; align-items: center; gap: 8px; font-size: 14px; } .intervallo input { width: 76px; min-height: 44px; padding: 4px 8px; } .intervallo button { min-height: 44px; padding: 4px 12px; font-size: 14px; margin-left: auto; }
+/* il tasto di accensione di ogni giorno: spento = quel giorno non studi */
+button.spegni { flex: none; display: grid; justify-items: center; align-content: center; gap: 3px; width: 70px; min-height: 46px; margin: 4px 3px 4px 4px; padding: 3px 2px; font-size: 12px; line-height: 1.1; font-weight: 400; } button.spegni svg.i { width: 18px; height: 18px; } .riposo button.spegni { background: var(--t6); color: var(--t0); --l: var(--t0); }
 .piega { font-size: 14px; color: var(--testo); } .quota { background: var(--tinta); color: var(--su-tinta); --l: var(--tinta); margin-top: 14px; }
 .quota b { font-size: 16px; line-height: 1.3; } .quota span, .quota .oggi-q { font-size: 14px; color: inherit; }
 .cam, .campo-dh small, .modifica-reg label { font-size: 14px; color: inherit; }
@@ -192,8 +206,8 @@ button.cestino, button.cestino-pic { background: var(--t5); color: var(--t4); --
 h2 { font-size: 18px; } #s-timer > h2, #s-corsi > p, #s-corsi > .blocchetti, #s-corsi > div:has(> .indietro), .ultime > .testa-ult, .giorno, .sett, #s-grafici p { background: var(--fondo); box-shadow: 0 0 0 5px var(--fondo); } /* le scritte fuori dai riquadri hanno un fondo pieno sopra il disegno */
 .giorno b, .giorno span { font-size: 16px; color: var(--testo); } .tot-giallo, .tot-arancio, .tot-rosso { color: var(--testo) !important; }
 .registri .t { font-size: 16px; font-family: inherit; } .registri small { font-size: 15px; } .registri .minuti { color: var(--testo); font-size: 20px; min-width: 84px; } .registri .voce small { font-size: 14px; }
-.pila { gap: 4px; } .pila i { width: 14px; height: 6px; border-radius: 0; background: var(--barra); }
-#t-registrati .registri { padding: 9px; background: var(--t1); box-shadow: 0 -2px 0 var(--linea), 0 2px 0 var(--linea), -2px 0 0 var(--linea), 2px 0 0 var(--linea); } .registri li { --d: var(--t2); margin: 0; padding-left: 14px; background: linear-gradient(90deg, var(--d) 0 11px, var(--linea) 11px 13px, transparent 0) var(--fondo); --l: var(--t0); } .registri li + li { margin-top: 10px; } .registri li:nth-child(3n + 2) { --d: var(--t6); } .registri li:nth-child(3n) { --d: var(--t3); } #t-registrati li.aperta { padding: 10px; background: var(--fondo); }
+.pila { gap: 4px; } .pila i { width: 14px; height: 6px; border-radius: 0; background: var(--d, var(--barra)); }
+#t-registrati .registri { padding: 9px; background: var(--t1); box-shadow: 0 -2px 0 var(--linea), 0 2px 0 var(--linea), -2px 0 0 var(--linea), 2px 0 0 var(--linea); } .registri li { --d: var(--t2); margin: 0; padding-left: 14px; background: linear-gradient(90deg, var(--d) 0 11px, var(--linea) 11px 13px, transparent 0) var(--fondo); --l: var(--t0); } .registri li + li { margin-top: 10px; } .registri .dura-0, .dura-0 { --d: var(--t3); } .registri .dura-1, .dura-1 { --d: var(--t2); } .registri .dura-2, .dura-2 { --d: var(--t6); } .chiave-durata { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 12px; font-size: 14px; color: var(--testo); background: var(--fondo); box-shadow: 0 0 0 5px var(--fondo); } .chiave-durata span { display: inline-flex; align-items: center; gap: 6px; } .chiave-durata i { width: 14px; height: 14px; background: var(--d); } #t-registrati li.aperta { padding: 10px; background: var(--fondo); }
 .blocco-s { border: 0; border-radius: 0; padding: 10px 10px 10px 18px; background: linear-gradient(90deg, var(--t6) 0 7px, transparent 0) var(--tinta); color: var(--su-tinta); } .corso-reg { font-size: 14px; } .modifica-reg input.data-piccola { height: 44px; font-size: 16px; color: var(--testo); }
 .esito { color: var(--testo) !important; } .agg-det .esito, .agg-det .agg > label { color: var(--t4) !important; }
 

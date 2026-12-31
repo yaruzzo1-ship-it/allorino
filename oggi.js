@@ -63,7 +63,8 @@ function riga(v, gruppo, oggi) {
     h('button', { class: 'tondo', type: 'button', 'aria-label': v.fatta ? 'Togli la spunta' : 'Segna fatto', 'aria-pressed': !!v.fatta, onclick: spunta }, icona(CERCHIO)),
     h('button', { class: 'voce', type: 'button', onclick: modifica },
       h('span', { class: 't' }, v.titolo),
-      h('small', {}, h('i', { class: 'area', style: `background:${colorePer(v.corso)}` }), nomeCorso(v.corso))),
+      h('small', {}, h('i', { class: 'area', style: `background:${colorePer(v.corso)}` }), nomeCorso(v.corso)),
+      v.tipo === 'quota' ? h('span', { class: 'va-in-corsi' }, icona(icona_('libro')), 'Piano di studio in Corsi', h('b', { 'aria-hidden': 'true' }, '›')) : null),
     h('span', { class: 'quando' }, v.nota ? h('span', { class: 'nota-ic', role: 'img', 'aria-label': 'Ha una nota' }, icona(NOTA)) : null, pill));
 }
 
@@ -95,7 +96,7 @@ function apriModifica({ id, azione, titolo, quando, nota = '', elimina }) {
 }
 
 // Una voce di piano in «Da fare» porta alla pagina completa del piano, la stessa che si apre da Corsi.
-function vaiAlPiano(id) { apriPiano(id); mostra('corsi'); }
+function vaiAlPiano(id) { apriPiano(id); mostra('corsi'); window.scrollTo(0, 0); }
 
 // «Ultime modifiche» in fondo alla pagina, con un solo «Annulla ultimo».
 function disegnaUltime(radice) {
@@ -175,7 +176,8 @@ function iniziaOggi() {
         h('div', { class: 'blocchetti sessioni', style: 'display:flex;--c:var(--accento)', 'aria-hidden': 'true' }, Array.from({ length: Math.min(sessioni, 40) }, () => h('i'))),
         h('span', { class: 'sessioni-n' }, `0 fatte, ${sessioni} da fare (${sessioni === 1 ? 'una sessione' : sessioni + ' sessioni'})`));
     }
-    return { totale, svolto, scadenza, passo };
+    const inizio = Math.min(Math.max(Number(pDa.querySelector('input').value || 1) - 1, 0), svolto);
+    return { totale, svolto, inizio, scadenza, passo };
   };
   const unita = scelta(UNITA_PIANO.map((u) => [u, u]), () => fo.unita, (u) => { fo.unita = u; calcola(); });
   const scad = scelta([['esame', 'Alla data d\'esame/scadenza'], ['altra', 'Un\'altra data']], () => (pScad.hidden ? 'esame' : 'altra'), (v) => { pScad.hidden = v === 'esame'; calcola(); });
@@ -188,17 +190,16 @@ function iniziaOggi() {
     h('section', { class: 'blocco' }, h('h2', {}, 'Entro quando'), scad, h('div', { style: 'margin-top:8px' }, pScad)),
     quota,
     h('button', { class: 'grande', type: 'button', onclick: () => {
-      const { totale, svolto, scadenza, passo } = calcola();
+      const { totale, svolto, inizio, scadenza, passo } = calcola();
       if (!pTitolo.value.trim()) return mostraErrore('Scrivi che cosa studi.');
       if (!pCorso.value) return mostraErrore('Scegli il corso.');
-      if (Math.round(totale / passo) !== totale / passo || Math.round(svolto / passo) !== svolto / passo) return mostraErrore(`Per ${fo.unita.toLowerCase()} servono numeri ${passo === 1 ? 'interi' : 'interi o con mezzo (2,5)'}.`);
+      if (Math.round(totale / passo) !== totale / passo || Math.round(svolto / passo) !== svolto / passo || Math.round(inizio / passo) !== inizio / passo) return mostraErrore(`Per ${fo.unita.toLowerCase()} servono numeri ${passo === 1 ? 'interi' : 'interi o con mezzo (2,5)'}.`);
       if (!(totale > 0) || svolto >= totale) return mostraErrore('Controlla i numeri: il lavoro da fare deve essere più grande del punto a cui sei.');
       mostraErrore('');
       const id = nuovoId();
-      accoda('pianoCrea', { id, titolo: pTitolo.value.trim(), corsoId: pCorso.value, unita: fo.unita, totale, svolto, scadenza: pScad.hidden ? '' : scadenza }, `Piano: ${pTitolo.value.trim()}`);
+      accoda('pianoCrea', { id, titolo: pTitolo.value.trim(), corsoId: pCorso.value, unita: fo.unita, totale, svolto, inizio, scadenza: pScad.hidden ? '' : scadenza }, `Piano: ${pTitolo.value.trim()}`);
       pTitolo.value = '';
       vaiAlPiano(id); // creato il piano si va subito alla sua pagina, per ritoccare i giorni
-      window.scrollTo(0, 0);
     } }, 'Crea il piano'));
 
   const tipo = h('div', { class: 'scelta', role: 'group', 'aria-label': 'Cosa aggiungi', style: 'margin-top:12px' },

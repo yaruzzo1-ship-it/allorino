@@ -1,5 +1,7 @@
 // Schermata Corsi: elenco con task spuntabili, task fatte da poco, data d'esame con il conto dei giorni, ordine scelto da te.
 const GIORNI_FATTE = 7; // le task fatte restano consultabili per una settimana
+const POSTA = 'https://outlook.cloud.microsoft/mail/';
+const APPELLI = 'https://uninsubria.esse3.cineca.it/auth/studente/Appelli/AppelliF.do?menu_opened_cod=menu_link-navbox_studenti_Esami';
 let corsoAperto = '';
 let riordino = null; // elenco degli id mentre «Riordina» è attivo
 let tipoData = 'Esame';
@@ -22,6 +24,19 @@ function contoGiorni(c, s) {
       const evento = (s.esami || []).find((e) => e.titolo.endsWith(`: ${c.nome}`) && giornoDi(e.quando) === c.dataEsame);
       accoda('esameElimina', { id: evento && evento.id, corsoId: c.id }, `Eliminata la data: ${nome.toLowerCase()}, ${c.nome}`);
     } }, icona(CESTINO)));
+}
+
+// Quanto del piano è fatto, contando da dove parte (da pagina 100 a 210: a 150 sei quasi a metà).
+const barraPiano = (t, corso) => barraBlocchi(Math.max(0, t.svolto - (t.inizio || 0)), t.totale - (t.inizio || 0), colorePer(corso));
+// I piani di studio aperti di un corso: sono le voci di menu del suo computer.
+const pianiDi = (corsoId, s) => s.task.filter((t) => t.corsoId === corsoId && !t.fatto && t.unita && t.totale > 0).sort(perScadenza);
+// La scheda del corso e la pagina del piano hanno lo stesso menu: la voce scelta è accesa, le altre si aprono.
+function voceMenu(t, corso, scelta) {
+  return h('button', { class: 'piano-btn', type: 'button', 'aria-current': scelta ? 'true' : false, 'aria-label': `${scelta ? 'Piano di studio aperto' : 'Apri il piano di studio'}: ${t.titolo}`, onclick: () => { if (!scelta) apriPiano(t.id); } },
+    h('span', { class: 'cursore', 'aria-hidden': 'true' }, icona(aPixel(['#....', '##...', '###..', '####.', '#####', '####.', '###..', '##...', '#....']))),
+    h('span', { class: 'corpo' }, h('b', {}, t.titolo),
+      h('small', {}, `Piano di studio: ${t.unita.toLowerCase()} ${num(t.svolto)} su ${num(t.totale)}${t.quando ? ', entro ' + giornoCorto(t.quando) : ''}`),
+      scelta ? null : barraPiano(t, corso)));
 }
 
 // La barra a blocchi: un blocco per ogni cosa da fare (fino a 20; oltre, ogni blocco ne vale di più), colorati quelli fatti. Mai tutta piena se manca qualcosa, mai vuota se c'è qualcosa di fatto.
@@ -93,15 +108,10 @@ function dettaglio(c, s) {
   const vecchie = proprie.filter((t) => fattaVecchia(t, s.oggi));
   const recenti = proprie.filter((t) => fattaDaPoco(t, s.oggi));
   // i piani di studio stanno sopra le altre task; le task vanno per scadenza
-  const piani = proprie.filter((t) => !t.fatto && t.unita && t.totale > 0).sort(perScadenza);
   const task = [...proprie.filter((t) => !t.fatto && !t.unita), ...recenti.filter((t) => !t.unita)].sort(perScadenza);
   return [
     votoAperto === c.id ? formVoto(c) : null,
-    ...piani.map((t) => h('button', { class: 'piano-btn', type: 'button', 'aria-label': `Apri il piano di studio: ${t.titolo}`, onclick: () => apriPiano(t.id) },
-      h('span', { class: 'corpo' }, h('b', {}, `Piano di studio: ${t.titolo}`),
-        h('small', {}, `${t.unita.toLowerCase()} ${num(t.svolto)} su ${num(t.totale)}${t.quando ? ', entro ' + giornoCorto(t.quando) : ''}`),
-        barraBlocchi(t.svolto, t.totale, colorePer(c))),
-      h('span', { class: 'freccia', 'aria-hidden': 'true' }, '›'))),
+    ...pianiDi(c.id, s).map((t) => voceMenu(t, c, false)),
     recenti.some((t) => t.unita) ? h('ul', { class: 'lista' }, recenti.filter((t) => t.unita).map((t) => rigaTask(t, s.oggi))) : null,
     h('ul', { class: 'lista', style: 'margin-top:10px' }, task.map((t) => rigaTask(t, s.oggi))),
     formNuovoTask(c),
@@ -152,7 +162,7 @@ function cartaCorso(c, s) {
       h('h2', { style: 'cursor:pointer', tabindex: 0, role: 'button', 'aria-expanded': aperto, onclick: () => { corsoAperto = aperto ? '' : c.id; disegnaCorsi(); },
         onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } } },
         h('i', { class: 'area', style: `background:${colorePer(c)}` }), nomeCorso(c), votoDi(c) ? h('span', { class: 'voto' }, votoDi(c)) : null)),
-    h('div', { class: 'riga' }, c.drive ? h('a', { href: c.drive, target: '_blank', rel: 'noopener' }, 'Cartella Drive') : h('span', {}),
+    h('div', { class: 'riga' }, c.drive ? h('a', { class: 'drive', href: c.drive, target: '_blank', rel: 'noopener', 'aria-label': `Cartella Drive di ${c.nome}`, title: 'Cartella Drive' }, icona(DRIVE)) : h('span', {}),
       h('span', { class: 'tenue' }, daFare + fatteN ? `${fatteN} fatte, ${daFare} da fare` : 'Nessuna task')),
     blocchetti(c, daFare, fatteN), contoGiorni(c, s), aperto ? dettaglio(c, s) : null);
 }
@@ -184,6 +194,7 @@ function disegnaCorsi() {
   const ultime = h('section', { class: 'ultime', 'aria-label': 'Ultime modifiche' });
   radice.replaceChildren(
     h('div', { class: 'testa-sez' }, h('span', {}), h('button', { type: 'button', class: 'mod', onclick: () => { riordino = s.corsi.map((c) => c.id); disegnaCorsi(); } }, 'Riordina')),
+    h('div', { class: 'porte' }, h('a', { href: POSTA, target: '_blank', rel: 'noopener' }, icona(BUSTA), 'Posta'), h('a', { href: APPELLI, target: '_blank', rel: 'noopener' }, icona(CALENDARIO), 'Prenota appelli')),
     ...magistrale.map((c) => cartaCorso(c, s)),
     triennale.length ? h('details', { class: 'dafare triennale', style: 'margin-top:12px' }, h('summary', {}, 'Triennale'), ...triennale.map((c) => cartaCorso(c, s))) : null,
     ultime);

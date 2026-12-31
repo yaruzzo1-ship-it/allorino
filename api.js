@@ -93,8 +93,8 @@ function demo(azione, corpo) {
     const t = (n, titolo, corsoId, quando, extra) => ({ id: `00000000-0000-4000-8000-0000000001${n}`, titolo, corsoId, quando, unita: '', totale: 0, svolto: 0, fatto: false, giorni: {}, ...extra });
     statoDemo = { ok: true, oggi, corsi: [c(1, 'Radiation and Detectors', 'Fisica moderna'), c(2, 'Statistical Physics I', 'Fisica moderna', { dataEsame: piuGiorni(oggi, 19), tipoData: 'Esame' }), c(3, 'Computational Astrophysics', 'Astrofisica e cosmologia', { dataEsame: piuGiorni(oggi, 6), tipoData: 'Scadenza di studio' }),
         c(4, 'Applied Statistics', 'Matematica', { stato: 'Fatto', voto: 28 }), c(5, '[T] Analisi 1', 'Matematica', { anno: 'Triennale', stato: 'Fatto' })],
-      task: [t(1, 'Consegnare esercizi', '00000000-0000-4000-8000-000000000001', piuGiorni(oggi, -1), { nota: 'Portare anche la relazione stampata, il prof vuole la copia cartacea firmata. Controllare i numeri del terzo esercizio prima di consegnare e chiedere conferma della data di ricevimento.' }), t(2, 'Transizioni di fase', '00000000-0000-4000-8000-000000000002', piuGiorni(oggi, 19), { unita: 'Pagine', totale: 210, svolto: 150 }), t(7, 'Relazione di laboratorio', '00000000-0000-4000-8000-000000000001', piuGiorni(oggi, 21)), t(3, 'Ripasso Feynman', '00000000-0000-4000-8000-000000000001', piuGiorni(oggi, 3)),
-        t(4, 'Studio dei capitoli', '00000000-0000-4000-8000-000000000001', piuGiorni(oggi, 4), { unita: 'Capitoli', totale: 7, svolto: 1.5 }),
+      task: [t(1, 'Consegnare esercizi', '00000000-0000-4000-8000-000000000001', piuGiorni(oggi, -1), { nota: 'Portare anche la relazione stampata, il prof vuole la copia cartacea firmata. Controllare i numeri del terzo esercizio prima di consegnare e chiedere conferma della data di ricevimento.' }), t(2, 'Transizioni di fase', '00000000-0000-4000-8000-000000000002', piuGiorni(oggi, 19), { unita: 'Pagine', totale: 210, svolto: 150, inizio: 100 }), t(7, 'Relazione di laboratorio', '00000000-0000-4000-8000-000000000001', piuGiorni(oggi, 21)), t(3, 'Ripasso Feynman', '00000000-0000-4000-8000-000000000001', piuGiorni(oggi, 3)),
+        t(4, 'Studio dei capitoli', '00000000-0000-4000-8000-000000000001', piuGiorni(oggi, 4), { unita: 'Capitoli', totale: 7, svolto: 1.5 }), t(8, 'Esercizi del Leo', '00000000-0000-4000-8000-000000000001', piuGiorni(oggi, 9), { unita: 'Esercizi', totale: 30, svolto: 0 }),
         t(5, 'Mandare la mail', '00000000-0000-4000-8000-000000000001', piuGiorni(oggi, -2), { fatto: true, modificata: new Date(Date.now() - 2 * 86400000).toISOString() }),
         t(6, 'Vecchia consegna', '00000000-0000-4000-8000-000000000001', piuGiorni(oggi, -12), { fatto: true, modificata: new Date(Date.now() - 10 * 86400000).toISOString() })],
       promemoria: [{ id: '00000000-0000-4000-8000-000000000201', titolo: 'Prenotare l\'aula studio', quando: `${oggi}T18:00:00+01:00`, fatto: false }], sessioni: [],
@@ -124,6 +124,14 @@ const CERCHIO = '<svg viewBox="0 0 11 11"><path d="M10 1.5h1v1h-1zM9 2.5h2v1h-2z
 // Icone a tratto (i simboli stanno in index.html): pennino = modifica, cestino = elimina, foglietto = c'è una nota, più = aggiungi.
 const icona_ = (id) => `<svg class="i" aria-hidden="true"><use href="#${id}"/></svg>`;
 const PENNA = icona_('penna'), CESTINO = icona_('cestino'), NOTA = icona_('nota'), PIU = icona_('piu'), CALENDARIO = icona_('calendario');
+// Icone disegnate punto per punto: ogni lettera è un colore di `tinte`, il punto è vuoto.
+const aPixel = (righe, tinte = { '#': 'currentColor' }) => `<svg class="i" aria-hidden="true" viewBox="0 0 ${righe[0].length} ${righe.length}">${Object.entries(tinte).map(([k, c]) =>
+  `<path fill="${c}" d="${righe.flatMap((r, y) => [...r].map((p, x) => (p === k ? `M${x} ${y}h1v1h-1z` : ''))).join('')}"/>`).join('')}</svg>`;
+const BUSTA = aPixel(['#############', '##.........##', '#.#.......#.#', '#..#.....#..#', '#...#...#...#', '#....###....#', '#...........#', '#...........#', '#############']);
+const ACCESO = aPixel(['.....#.....', '.....#.....', '..##.#.##..', '.##..#..##.', '.#...#...#.', '##.......##', '##.......##', '.#.......#.', '.##.....##.', '..#######..', '...#####...']);
+// Il triangolo di Google Drive nei toni verdi di Corsi: verde, giallo e chiaro al posto di verde, giallo e blu.
+const DRIVE = aPixel(['......vgggggg......', '.....vvggggggg.....', '.....vvvgggggg.....', '....vvvvggggggg....', '....vvvvvgggggg....', '...vvvvvvggggggg...', '...vvvvvv.gggggg...', '..vvvvvv...gggggg..', '..vvvvvv...gggggg..',
+  '.vvvvvv.....gggggg.', 'vvvvvvv.....ggggggg', 'vvvvvvbbbbbbbbbbbbb', '.vvvvvbbbbbbbbbbbb.', '.vvvvbbbbbbbbbbbbb.', '..vvvbbbbbbbbbbbb..', '..vvbbbbbbbbbbbbb..', '...bbbbbbbbbbbbb...'], { v: 'var(--t2)', g: 'var(--t6)', b: 'var(--t4)' });
 const icona = (html) => { const s = document.createElement('span'); s.innerHTML = html; return s.firstChild; };
 // Una finestra aperta senza dare il fuoco a nessun campo: la tastiera del telefono non deve comparire da sola.
 function apriFinestra(d) {
