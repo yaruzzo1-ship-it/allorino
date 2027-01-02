@@ -30,7 +30,8 @@ function disegnaGrafici() {
         h('div', {}, h('div', { class: 'titolo' }, g.titolo),
           h('div', { class: 'sotto' }, h('span', { class: 'px' }, `${totaleOre} ore`), ' di studio in tutto'),
           h('div', { class: 'sotto tempi' }, h('span', {}, 'Oggi ', h('b', { class: 'px' }, ore(oggiMin))), h('span', {}, 'Questa settimana ', h('b', { class: 'px' }, ore(settimana))),
-            h('span', {}, 'Questo mese ', h('b', { class: 'px' }, ore(mese)))))),
+            h('span', {}, 'Questo mese ', h('b', { class: 'px' }, ore(mese))))),
+        v && v.curriculum ? h('a', { class: 'cv', href: v.curriculum, target: '_blank', rel: 'noopener', 'aria-label': 'Apri il curriculum' }, icona(CURRICULUM), 'CV') : null), // il collegamento arriva dallo script, come quelli di Drive: nel codice non c'è
       blocchi(Math.round(g.progresso * 24), 24, 'xp'),
       h('div', { class: 'xpnum' }, h('span', {}, `XP ${g.xp} su ${g.xpProssimo}`), h('span', {}, `Mancano ${Math.max(0, Math.ceil((g.xpProssimo - g.xp) / 60))} ore al livello ${g.livello + 1}`)),
       h('div', { class: 'serie' }, icona('<svg aria-hidden="true"><use href="#fiamma"/></svg>'), h('b', {}, g.serie), h('span', {}, 'giorni di fila', h('br'), `record ${g.record}`)),

@@ -2,6 +2,7 @@
 const GIORNI_FATTE = 7; // le task fatte restano consultabili per una settimana
 const POSTA = 'https://outlook.cloud.microsoft/mail/';
 const APPELLI = 'https://uninsubria.esse3.cineca.it/auth/studente/Appelli/AppelliF.do?menu_opened_cod=menu_link-navbox_studenti_Esami';
+const FISICA = 'https://www.uninsubria.it/formazione/offerta-formativa/corsi-di-laurea/fisica-0';
 const ELEARNING = 'https://elearning.uninsubria.it/my/courses.php';
 // Teams: su Android chiede di aprire l'app; se non c'è, o altrove, si apre la pagina web.
 const TEAMS_WEB = 'https://teams.microsoft.com/', android = /Android/.test(navigator.userAgent);
@@ -200,7 +201,7 @@ function disegnaCorsi() {
   const ultime = h('section', { class: 'ultime', 'aria-label': 'Ultime modifiche' });
   radice.replaceChildren(
     h('div', { class: 'testa-sez' }, h('span', {}), h('button', { type: 'button', class: 'mod', onclick: () => { riordino = s.corsi.map((c) => c.id); disegnaCorsi(); } }, 'Riordina')),
-    h('div', { class: 'porte' }, porta('Posta', BUSTA, POSTA, 'Posta universitaria'), porta('Appelli', CALENDARIO, APPELLI, 'Prenota appelli'), porta('Teams', TEAMS, android ? TEAMS_APP : TEAMS_WEB, 'Apri Teams')),
+    h('div', { class: 'porte' }, porta('Posta', BUSTA, POSTA, 'Posta universitaria'), porta('Appelli', CALENDARIO, APPELLI, 'Prenota appelli'), porta('Teams', TEAMS, android ? TEAMS_APP : TEAMS_WEB, 'Apri Teams'), porta('Fisica', ATENEO, FISICA, 'Pagina del corso di laurea in Fisica')),
     ...magistrale.map((c) => cartaCorso(c, s)),
     triennale.length ? h('details', { class: 'dafare triennale', style: 'margin-top:12px' }, h('summary', {}, 'Triennale'), ...triennale.map((c) => cartaCorso(c, s))) : null,
     ultime);

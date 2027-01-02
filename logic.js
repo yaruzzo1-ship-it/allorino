@@ -262,6 +262,23 @@ function gruppiUrgenza(voci, oggi) {
   return g;
 }
 
+// Il calendario di ogni corso da oggi in poi: esami, scadenze di studio, task, la quota di ogni giorno dei piani di studio e, se lo script le manda, le lezioni (`s.lezioni`). `quote` sono i segnalibri del mattino.
+// `fine` è il traguardo: l'ultimo esame, altrimenti l'ultima scadenza di studio. Le task scadute stanno su oggi. Prima i corsi con il traguardo più vicino, in fondo quelli senza data.
+function calendarioCorsi(s, quote = {}) {
+  return s.corsi.filter((c) => c.anno !== 'Triennale' && c.stato !== 'Fatto').map((c) => {
+    const voce = (tipo, titolo, quando) => ({ giorno: giornoDi(quando), tipo, titolo, quando, corso: c });
+    const date = (s.esami || []).filter((e) => e.quando && e.titolo.endsWith(`: ${c.nome}`)).map((e) => voce(e.tipo, e.tipo, e.quando));
+    if (c.dataEsame && !date.some((d) => d.giorno === giornoDi(c.dataEsame))) date.push(voce(c.tipoData || 'Esame', c.tipoData || 'Esame', c.dataEsame));
+    const future = date.filter((d) => d.giorno >= s.oggi).sort((x, y) => (x.giorno < y.giorno ? -1 : 1));
+    const fine = future.findLast((d) => d.tipo === 'Esame') || future.at(-1) || null;
+    const task = s.task.filter((t) => t.corsoId === c.id && !t.fatto && !t.unita && t.quando).map((t) => ({ ...voce('task', t.titolo, t.quando), task: t })).map((v) => (v.giorno < s.oggi ? { ...v, giorno: s.oggi, scaduta: true } : v));
+    const numeri = (g) => [g.da, g.a].map((x) => String(x).replace('.', ',')).slice(0, g.a > g.da ? 2 : 1).join('-');
+    const piani = s.task.filter((t) => t.corsoId === c.id && !t.fatto && t.unita && t.totale > 0).flatMap((t) => pianoDelGiorno(t, s.oggi, quote[t.id]).giorni.filter((g) => g.n > 0 && !g.fatta).map((g) => ({ ...voce('piano', `${t.titolo}: ${t.unita.toLowerCase()} ${numeri(g)}`, g.giorno), task: t, quota: `${String(g.n).replace('.', ',')} ${t.unita.slice(0, 3).toLowerCase()}` })));
+    const lezioni = (s.lezioni || []).filter((x) => x.corsoId === c.id && giornoDi(x.quando) >= s.oggi).map((x) => voce('lezione', x.titolo || 'Lezione', x.quando));
+    return { corso: c, fine, voci: [...future, ...task, ...lezioni, ...piani] };
+  }).filter((x) => x.voci.length).sort((x, y) => (x.fine && y.fine ? (x.fine.giorno < y.fine.giorno ? -1 : x.fine.giorno > y.fine.giorno ? 1 : 0) : x.fine ? -1 : y.fine ? 1 : 0));
+}
+
 // ---- timer. timer = { corso, modalita, inizio, pause: [{ da, a | null }], salti?: [{ t, ms, fase }] } (millisecondi)
 // Un salto porta il ciclo avanti di `ms` all'istante `t`: quel tempo non è né studio né pausa vera, non si conta.
 const saltiFinoA = (timer, adesso) => (timer.salti || []).filter((s) => s.t <= adesso);
@@ -446,6 +463,6 @@ const nuovoId = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? cryp
 if (typeof module !== 'undefined') {
   module.exports = {
     CATEGORIE, FASCE, MODALITA, MODALITA_TASTI, etichettaCiclo, tortaCiclo, ATTESA_MS, passoDi, unitaDi, dopo, raggruppaSessioni, lunediDi, primoDelMese, minutiDal, timerBlocchi, coloreOre, fasciaSessione, libriDi, ore, SOGLIA_SESSIONE_MIN, pianoGiorni, pianoDelGiorno, cambiaGiorno, giornoLibero, fissaFatti, cambiaIntervallo, quotaDelGiorno, giornoLocale, piuGiorni, quandoDa, istante, giornoDi, quotaOggi, ORE_PER_LIVELLO, livelloDa, giocatore,
-    minutiNelGiorno, validaSessione, applicaOperazioni, gruppiUrgenza, pillolaQuando, timerCalcola, timerSalta, quotaFase, timerConcludi, ricontrolla, Coda, nuovoId,
+    minutiNelGiorno, validaSessione, applicaOperazioni, calendarioCorsi, gruppiUrgenza, pillolaQuando, timerCalcola, timerSalta, quotaFase, timerConcludi, ricontrolla, Coda, nuovoId,
   };
 }

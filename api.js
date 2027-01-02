@@ -135,6 +135,9 @@ const DRIVE = aPixel(['......vgggggg......', '.....vvggggggg.....', '.....vvvggg
 // Il tocco dell'e-learning (Moodle) e l'omino con la T di Teams, anche loro nei toni di Corsi.
 const TOCCO = aPixel(['.......g.......', '.....ggggg.....', '...ggggggggg...', '.ggggggggggggg.', 'ggggggggggggggg', '.ggggggggggggg.', '...ggggggggg..b', '...v.ggggg.v..b', '...vvv.g.vvv..b', '...vvvvvvvvv.bb', '....vvvvvvv..bb'], { v: 'var(--t2)', g: 'var(--t6)', b: 'var(--t4)' });
 const TEAMS = aPixel(['.........gg....', '........gggg...', '........gggg.vv', 'bbbbbbbb.gg..vv', 'b......b.......', 'bbb..bbbgggg.vv', 'bbb..bbbggggvvv', 'bbb..bbbggggvvv', 'bbb..bbbggggvv.', 'bbbbbbbbgggg...', '....gggggg.....'], { v: 'var(--t2)', g: 'var(--t6)', b: 'var(--t4)' });
+// Il palazzo dell'università (pagina del corso di laurea) e il foglio del curriculum: foto, nome e righe.
+const ATENEO = aPixel(['......g......', '....ggggg....', '..ggggggggg..', 'ggggggggggggg', '.............', '.bb..bb..bb..', '.bb..bb..bb..', '.bb..bb..bb..', '.bb..bb..bb..', 'vvvvvvvvvvvvv', 'vvvvvvvvvvvvv'], { v: 'var(--t2)', g: 'var(--t6)', b: 'var(--t4)' });
+const CURRICULUM = aPixel(['bbbbbbbbbbb..', 'bbbbbbbbbbbb.', 'bbvvvbbbbbbbb', 'bbvvvbvvvvvbb', 'bbvvvbbbbbbbb', 'bvvvvvbvvvvbb', 'bbbbbbbbbbbbb', 'bvvvvvvvvvvbb', 'bbbbbbbbbbbbb', 'bvvvvvvvvbbbb', 'bbbbbbbbbbbbb', 'bvvvvvvvvvvbb', 'bbbbbbbbbbbbb', 'bvvvvvvbbbbbb', 'bbbbbbbbbbbbb'], { v: 'var(--t1)', b: 'var(--t4)' });
 const icona = (html) => { const s = document.createElement('span'); s.innerHTML = html; return s.firstChild; };
 // Una finestra aperta senza dare il fuoco a nessun campo: la tastiera del telefono non deve comparire da sola.
 function apriFinestra(d) {

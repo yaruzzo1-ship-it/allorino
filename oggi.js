@@ -41,14 +41,17 @@ function vociDaFare() {
   return voci;
 }
 
+// Ripensamento: la spunta non è ancora partita.
+function togliSpunta(id) {
+  coda.voci = coda.voci.filter((o) => o.id !== id);
+  coda.storico = coda.storico.filter((o) => o.id !== id);
+  salvaCoda();
+  ridisegna();
+}
+
 function riga(v, gruppo, oggi) {
   const spunta = () => {
-    if (v.fatta) { // ripensamento: la spunta non è ancora partita
-      coda.voci = coda.voci.filter((o) => o.id !== v.fatta);
-      coda.storico = coda.storico.filter((o) => o.id !== v.fatta);
-      salvaCoda();
-      return ridisegna();
-    }
+    if (v.fatta) return togliSpunta(v.fatta);
     if (v.tipo === 'task') accoda('taskSpunta', { id: v.id, fatto: true }, `Spuntato: ${v.titolo}`);
     else accoda('segnalibro', { id: v.task.id, svolto: v.quota.a }, `Segnalibro: ${v.task.titolo}`);
   };
@@ -97,6 +100,103 @@ function apriModifica({ id, azione, titolo, quando, nota = '', elimina }) {
 
 // Una voce di piano in «Da fare» porta alla pagina completa del piano, la stessa che si apre da Corsi.
 function vaiAlPiano(id) { apriPiano(id); mostra('corsi'); window.scrollTo(0, 0); }
+
+// ---- Calendario: un mese alla volta, come in Nodino. La casella dice che cosa c'è (TIPI); i pulsanti in fondo scelgono di quali corsi.
+// Con uno, due o tre corsi scelti ognuno ha la sua strada, di un terreno solo suo (i luoghi di Oggi), da oggi fino all'esame o alla scadenza.
+// s: il terreno, l: la parte in luce.
+const TERRENI = [
+  ['...l.......l....', '.l.sl..l..ls..l.', 'ssssssssssssssss', 'ssslssssssslssss', 'ssssssslssssssss', 'slssssssssssssls'], // prato
+  ['................', '..lll.....lll...', '.lsssll..lsssll.', 'lssssssllssssssl', 'sssslsssssssssss', 'sssssssssslsssss'], // mare
+  ['llllllllllllllll', 'sssssss.sssssss.', '................', 'sss.sssssss.ssss', '................', 'sssssss.sssssss.'], // tetti
+  ['....llll........', '..llllllll...lll', '.llssllsslllllll', 'lssssssssslsssss', '.ssssssssssssss.', '...sssss..sss...'], // nuvole
+  ['llllllllllllllll', '................', '.sss..sss..sss..', 'llllllllllllllll', '.sss..sss..sss..', '................'], // binario
+  ['ssssllllssssssss', 'ss....ssssslllss', 'ssss...sssss...s', 'ssssssssssssssss', 'sslllsssssssssss', 'ss...sssssssllss'], // luna
+].map((righe) => ['s', 'l'].map((k) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 6' shape-rendering='crispEdges'><path d='${righe.flatMap((r, y) => [...r].map((p, x) => (p === k ? `M${x} ${y}h1v1h-1z` : ''))).join('')}'/></svg>`)}")`));
+const SPRITE = {
+  bandiera: aPixel(['oo........', 'osssssss..', 'ossssssss.', 'osssssssss', 'ossssssss.', 'osssssss..', 'oo........', 'oo........', 'oo........'], { o: 'currentColor', s: 'currentColor' }),
+  task: aPixel(['#######', '#.....#', '#.....#', '#.....#', '#.....#', '#.....#', '#######']),
+  lezione: aPixel(['###########', '#.........#', '#.##.###..#', '#.........#', '#.###.#.#.#', '#.........#', '###########', '..#.....#..', '.#.......#.']),
+  piano: icona_('libro'),
+  prima: aPixel(['...#', '..##', '.###', '####', '.###', '..##', '...#']), dopo: aPixel(['#...', '##..', '###.', '####', '###.', '##..', '#...']),
+};
+const TIPI = [['Esame', 'Esame', 'bandiera'], ['Scadenza di studio', 'Scadenza', 'bandiera'], ['task', 'Task', 'task'], ['lezione', 'Lezione', 'lezione'], ['piano', 'Piano', 'piano']];
+const CLASSE_TIPO = { Esame: 'esame', 'Scadenza di studio': 'scad', piano: 'piano' };
+const segnoTipo = (tipo) => h('span', { class: `segno-tipo ${CLASSE_TIPO[tipo] || ''}` }, icona(SPRITE[TIPI.find(([t]) => t === tipo)[2]]));
+const MAX_STRADE = 3;
+const cal = { mese: '', giorno: '', corsi: [] }; // il mese e il giorno che guardi; nessun corso scelto = tutti
+const terrenoCal = ([ombra, luce]) => `--ts:${ombra};--tl:${luce}`;
+const segnoCorso = (c) => h('i', { class: 'area', style: `background:${colorePer(c)}` });
+const dataBreve = (g) => new Date(g + 'T12:00:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'short' });
+const giorniA = (d) => (d === 0 ? 'oggi' : d === 1 ? 'domani' : `tra ${d} giorni`);
+
+// Esami e scadenze si cambiano in Corsi: si apre la scheda del corso, con la tendina della data.
+function vaiAllaData(c) { pianoAperto = ''; corsoAperto = c.id; dataAperta = c.id; mostra('corsi'); document.querySelector('.corso.aperto').scrollIntoView({ block: 'start' }); }
+
+function rigaCal(v, conData) { // una voce sotto il calendario: che cos'è, di che corso, quando. La task si modifica, piano e date portano in Corsi, la lezione si legge soltanto
+  const ora = v.quando.length > 10 && !v.scaduta ? orario(v.quando) : '', t = v.task;
+  const tocca = v.tipo === 'task' ? () => apriModifica({ id: t.id, azione: 'taskModifica', titolo: t.titolo, quando: t.quando, nota: t.nota, elimina: true }) : v.tipo === 'piano' ? () => vaiAlPiano(t.id) : v.tipo === 'lezione' ? null : () => vaiAllaData(v.corso);
+  const fatta = v.tipo === 'task' && taskSpuntate().find((o) => o.corpo.id === t.id)?.id; // come in «Da fare» resta barrata per un po' e si può ripensare
+  return h('li', { class: v.tipo === 'task' ? `task${fatta ? ' fatta' : ''}` : '' },
+    v.tipo === 'task' ? h('button', { class: 'tondo', type: 'button', 'aria-label': `${fatta ? 'Togli la spunta' : 'Segna fatto'}: ${v.titolo}`, 'aria-pressed': !!fatta, onclick: () => (fatta ? togliSpunta(fatta) : accoda('taskSpunta', { id: t.id, fatto: true }, `Spuntato: ${v.titolo}`)) }, icona(CERCHIO)) : null,
+    h(tocca ? 'button' : 'div', { class: 'riga-cal', type: tocca ? 'button' : null, onclick: tocca }, v.tipo === 'task' ? null : segnoTipo(v.tipo), h('span', { class: 'che' }, h('span', { class: 't' }, v.titolo), v.scaduta ? h('span', { class: 'sc r' }, 'scaduta') : null, h('small', {}, segnoCorso(v.corso), v.corso.nome), tocca && v.tipo !== 'task' ? h('span', { class: 'va-in-corsi' }, icona(icona_('libro')), 'Corsi', h('b', { 'aria-hidden': 'true' }, '›')) : null),
+    conData || ora ? h('time', {}, conData ? dataBreve(v.giorno) : null, conData && ora ? h('br') : null, ora) : null, v.tipo === 'task' ? icona(PENNA) : null));
+}
+
+const taskSpuntate = () => coda.voci.filter((o) => o.azione === 'taskSpunta' && o.corpo.fatto && spuntaRecente(o));
+
+function disegnaCalendario(s) {
+  const spuntate = taskSpuntate().map((o) => o.corpo.id);
+  const corsi = calendarioCorsi(s, carica('quote', {})), primo = corsi[0] && corsi[0].fine;
+  $('sommario-cal').replaceChildren('Calendario', primo ? h('span', { class: `cn${primo.tipo === 'Esame' ? ' g' : ''}` }, `${primo.tipo === 'Esame' ? 'Esame' : 'Scadenza'} ${giorniA(giorniTra(s.oggi, primo.giorno))}`) : '');
+  if (!corsi.length) return $('mese-cal').replaceChildren(h('p', { class: 'vuoto' }, 'Nessun impegno: aggiungi un task o fissa una data in Corsi.'));
+  // ogni corso tiene il suo terreno per sempre; uno nuovo prende il primo che nessun altro in elenco sta usando
+  const terreni = carica('terreni', {}), ids = corsi.map((x) => x.corso.id);
+  ids.forEach((id, n) => { if (id in terreni) return; const libero = TERRENI.findIndex((_, k) => !ids.some((v) => terreni[v] === k)); terreni[id] = libero < 0 ? n % TERRENI.length : libero; });
+  salva('terreni', terreni);
+  cal.corsi = cal.corsi.filter((id) => ids.includes(id));
+  const scelti = corsi.filter((x) => cal.corsi.includes(x.corso.id)), voci = (scelti.length ? scelti : corsi).flatMap((x) => x.voci).sort((a, b) => (a.giorno + a.quando < b.giorno + b.quando ? -1 : 1));
+  const questo = s.oggi.slice(0, 7), fino = corsi.flatMap((x) => x.voci).map((v) => v.giorno.slice(0, 7)).sort().at(-1);
+  if (cal.mese < questo) cal.mese = questo;
+  const primoG = cal.mese + '-01', dopoMese = piuGiorni(primoG, 32).slice(0, 7), ultimoG = piuGiorni(dopoMese + '-01', -1), del = (g) => voci.filter((v) => v.giorno === g);
+  if (cal.giorno.slice(0, 7) !== cal.mese || cal.giorno < s.oggi) cal.giorno = cal.mese === questo ? s.oggi : voci.find((v) => v.giorno >= primoG && v.giorno <= ultimoG)?.giorno || primoG;
+  const tasto = (k) => $('mese-cal').querySelector(`[data-k="${k}"]`);
+  const cambia = (k, nuovo) => { // il tasto toccato resta sotto il dito anche se il mese diventa più alto
+    const prima = tasto(k).getBoundingClientRect().top; Object.assign(cal, nuovo); disegnaCalendario(s);
+    const t = tasto(k); if (t) { t.focus({ preventScroll: true }); scrollBy(0, t.getBoundingClientRect().top - prima); }
+  };
+  const strade = scelti.length <= MAX_STRADE ? scelti.filter((x) => x.fine) : [];
+
+  const casella = (g, i) => {
+    const posto = `grid-area:1 / ${i + 1}`, n = Number(g.slice(8));
+    if (g < primoG || g > ultimoG) return null;
+    if (g < s.oggi) return h('span', { class: 'g via', style: posto }, h('b', {}, n));
+    const tutte = del(g), v = tutte.filter((x) => x.tipo !== 'piano' && !(x.task && spuntate.includes(x.task.id))), piani = tutte.filter((x) => x.tipo === 'piano'), tipi = TIPI.filter(([t]) => v.some((x) => x.tipo === t)), forte = tipi.map(([t]) => CLASSE_TIPO[t]).find(Boolean) || '';
+    return h('button', { type: 'button', 'data-k': g, style: posto, class: `g ${forte}${g === s.oggi ? ' oggi' : ''}`, 'aria-pressed': g === cal.giorno, 'aria-label': `${giornoLungo(g)}${g === s.oggi ? ', oggi' : ''}: ${tutte.length ? tutte.map((x) => `${x.titolo}, ${x.corso.nome}`).join('; ') : 'niente'}`, onclick: () => cambia(g, { giorno: g }) },
+      h('b', {}, n), h('span', { class: 'figure' }, forte ? [icona(SPRITE.bandiera), v.length > 1 ? h('small', {}, `+${v.length - 1}`) : null] // un traguardo si prende la casella, il resto è un numero
+        : tipi.map(([t,, ic]) => { const q = v.filter((x) => x.tipo === t).length; return [icona(SPRITE[ic]), q > 1 ? h('small', {}, q) : null]; }).flat()),
+      piani.length ? h('span', { class: 'quota-cal' }, piani.length > 1 ? `${piani.length} piani` : piani[0].quota.length > 7 ? piani[0].quota.replace(' ', '') : piani[0].quota) : null); // un piano: quanto c'è da fare; di più: quanti sono
+  };
+  const settimane = []; for (let l = lunedi(primoG); l <= ultimoG; l = piuGiorni(l, 7)) settimane.push(l);
+  const freccia = (k, ic, nome, mese, spenta) => h('button', { type: 'button', 'data-k': k, 'aria-label': nome, disabled: spenta, onclick: () => cambia(k, { mese, giorno: '' }) }, icona(ic));
+  const delGiorno = TIPI.flatMap(([t]) => del(cal.giorno).filter((v) => v.tipo === t)), poi = voci.filter((v) => v.giorno > cal.giorno && v.tipo !== 'piano').slice(0, 3);
+
+  $('mese-cal').replaceChildren(
+    h('div', { class: 'foglio' },
+      h('div', { class: 'mese-testa' }, freccia('prima', SPRITE.prima, 'Mese prima', piuGiorni(primoG, -1).slice(0, 7), cal.mese <= questo), h('b', { 'aria-live': 'polite' }, new Date(primoG + 'T12:00:00').toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })), freccia('dopo', SPRITE.dopo, 'Mese dopo', dopoMese, cal.mese >= fino)),
+      h('div', { class: 'sett-cal testa', 'aria-hidden': 'true' }, [...'LMMGVSD'].map((g) => h('span', {}, g))),
+      settimane.map((l) => h('div', { class: 'sett-cal' }, Array.from({ length: 7 }, (_, i) => casella(piuGiorni(l, i), i)),
+        strade.map((x) => { // la strada di ogni corso scelto, da oggi al traguardo
+          const da = [l, primoG, s.oggi].sort().at(-1), a = [piuGiorni(l, 6), ultimoG, x.fine.giorno].sort()[0];
+          return da <= a ? h('i', { class: 'suolo', style: `grid-column:${giorniTra(l, da) + 1} / ${giorniTra(l, a) + 2};${terrenoCal(TERRENI[terreni[x.corso.id]])}` }) : null;
+        }).filter(Boolean).map((e, k) => { e.style.gridRow = k + 2; return e; }))),
+      h('div', { class: 'legenda' }, TIPI.map(([t, nome]) => h('span', {}, segnoTipo(t), nome)))),
+    h('div', { class: 'giorno-cal', role: 'status' }, h('h3', {}, cal.giorno === s.oggi ? 'Oggi' : giornoLungo(cal.giorno)), delGiorno.length ? h('ul', {}, delGiorno.map((v) => rigaCal(v))) : h('p', {}, 'Niente in programma.'),
+      poi.length ? [h('h3', {}, 'Subito dopo'), h('ul', {}, poi.map((v) => rigaCal(v, true)))] : null),
+    h('div', { class: 'corsi-cal', role: 'group', 'aria-label': 'Di quali corsi' },
+      h('button', { type: 'button', 'data-k': 'tutti', class: 'tutti', 'aria-pressed': !scelti.length, onclick: () => cambia('tutti', { corsi: [] }) }, 'Tutti i corsi'),
+      corsi.map(({ corso: c, fine }) => h('button', { type: 'button', 'data-k': c.id, 'aria-pressed': cal.corsi.includes(c.id), style: terrenoCal(TERRENI[terreni[c.id]]), onclick: () => cambia(c.id, { corsi: cal.corsi.includes(c.id) ? cal.corsi.filter((x) => x !== c.id) : [...cal.corsi, c.id] }) },
+        h('span', { class: 'zolla' }, segnoCorso(c), h('i', { class: 'suolo' })), h('span', {}, h('b', {}, c.nome), h('small', {}, fine ? `${fine.tipo === 'Esame' ? 'Esame' : 'Scadenza'} ${dataBreve(fine.giorno)}` : 'Data da fissare'))))));
+}
 
 // «Ultime modifiche» in fondo alla pagina, con un solo «Annulla ultimo».
 function disegnaUltime(radice) {
@@ -213,6 +313,7 @@ function iniziaOggi() {
   };
 
   radice.append(
+    h('details', { class: 'dafare', id: 'cal-corsi' }, h('summary', { id: 'sommario-cal' }, 'Calendario'), h('div', { id: 'mese-cal' })),
     h('details', { class: 'dafare', id: 'dafare', open: true }, h('summary', { id: 'sommario' }, 'Da fare'), h('div', { id: 'gruppi' })),
     h('div', { id: 'moduli' }, tipo, formTask, formPiano),
     h('section', { class: 'ultime', id: 'ultime-oggi', 'aria-label': 'Ultime modifiche' }));
@@ -223,6 +324,7 @@ function disegnaOggi() {
   const s = vista();
   if (!s) { $('gruppi').replaceChildren(h('p', { class: 'vuoto' }, 'Apri le impostazioni e inserisci indirizzo e chiave dello script. Per provare l\'app scrivi «demo» come indirizzo.')); return; }
   const g = gruppiUrgenza(vociDaFare(), s.oggi);
+  const spuntate = taskSpuntate(); disegnaCalendario(applicaOperazioni(stato, coda.voci.filter((o) => !spuntate.includes(o)))); // le task appena spuntate restano in elenco
   clearTimeout(timerSpunte);
   const scadenze = coda.voci.filter(spuntaRecente).map((o) => o.creata + ATTESA_MS - Date.now());
   if (scadenze.length) timerSpunte = setTimeout(ridisegna, Math.min(...scadenze) + 50); // poi la voce spuntata sparisce
